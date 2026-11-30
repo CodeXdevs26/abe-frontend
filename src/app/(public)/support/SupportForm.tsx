@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSendMessageMutation } from "@/redux/apis/supportApi";
 import handleMutation from "@/utils/handleMutation";
+import useRequireAuth from "@/hooks/useRequireAuth";
 
 type TFormInput = {
   firstName: string;
@@ -22,9 +23,11 @@ const SupportForm: React.FC = () => {
     reset,
   } = useForm<TFormInput>();
   const [sendMessage, { isLoading }] = useSendMessageMutation();
+  const requireAuth = useRequireAuth();
 
   const onSuccess = () => reset();
   const onSubmit: SubmitHandler<TFormInput> = async (data) => {
+    if (!requireAuth()) return;
     const messageData = {
       name: data.firstName + " " + data.lastName,
       email: data.email,
@@ -72,11 +75,12 @@ const SupportForm: React.FC = () => {
             {...register("email", {
               required: "Email is required",
               pattern: {
-                value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
+                value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
                 message: "Please enter a valid email address",
               },
             })}
             id="email"
+            type="email"
             placeholder="Your mail"
             className="rounded-full py-5 bg-primary-light-gray"
           />

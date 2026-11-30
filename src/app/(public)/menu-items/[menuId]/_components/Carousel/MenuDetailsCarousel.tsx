@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 
 import useEmblaCarousel from "embla-carousel-react";
 import "./carousel.css";
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import { CarouselThumbs } from "./CarouselThumbs";
 import { TMenuImage } from "@/types";
 

@@ -57,17 +57,7 @@ const authApi = baseApi.injectEndpoints({
         }
       }
     }),
-    googleLogin: builder.mutation({
-      query: (data) => {
-        return {
-          url: '/auth/google-login',
-          method: 'POST',
-          body: data
-        }
-      },
-      invalidatesTags: ['profile']
-    }),
   })
 })
 
-export const { useSignInMutation, useSignUpMutation, useVerifyOtpMutation, useSendOtpMutation, useSetForgottenPasswordMutation, useChangePasswordMutation , useGoogleLoginMutation} = authApi;
+export const { useSignInMutation, useSignUpMutation, useVerifyOtpMutation, useSendOtpMutation, useSetForgottenPasswordMutation, useChangePasswordMutation } = authApi;

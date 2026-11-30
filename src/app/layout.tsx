@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | Discount Me",
   },
   description:
-    "This official website of Discount Me. We provide delicious and healthy food for you. we server at your doorstep.",
+    "Discount Me: discover local restaurants, order your favourite meals and get them delivered, picked up or served at the table.",
 };
 
 export default function RootLayout({
@@ -30,11 +30,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${poppins.className} antialiased`}>
+      <body className={`${poppins.className} overflow-x-hidden antialiased`}>
         <LayoutProvider>
-          <nav className="sticky top-0 z-20 bg-[#FDFDFD]">
+          <header className="sticky top-0 z-20 bg-[#FDFDFD]">
             <Navbar></Navbar>
-          </nav>
+          </header>
 
           {/* sonner toaster */}
           <Toaster position="top-center" richColors />

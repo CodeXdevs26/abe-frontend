@@ -13,7 +13,12 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { checkPaymentStatus, checkStatus } from "@/utils/check-status";
+import {
+  checkPaymentStatus,
+  checkStatus,
+  paymentStatusColor,
+  statusColor,
+} from "@/utils/check-status";
 import {
   useGetMeQuery,
   useGetMyBillingAddressQuery,
@@ -41,17 +46,21 @@ export default function ProfileContainer() {
     useGetMyBillingAddressQuery("");
 
   const { data: myOrderData, isLoading: isOrderLoading } =
-    useGetMyOrdersQuery("");
+    useGetMyOrdersQuery({ page: 1, limit: 6 });
 
   const profile = profileData?.data;
   const billing = billingData?.data;
   const orders = myOrderData?.data?.data;
 
-  const billingAddress = `${billing?.house_no || ""}, ${
-    billing?.street_address || ""
-  }, ${billing?.city || ""}, ${billing?.state || ""} ${
-    billing?.zip_code || ""
-  }, ${billing?.country || ""}`;
+  const billingAddress = [
+    billing?.house_no,
+    billing?.street_address,
+    billing?.city,
+    [billing?.state, billing?.zip_code].filter(Boolean).join(" "),
+    billing?.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   const TABLE_HEADERS = [
     "Order ID",
@@ -78,14 +87,12 @@ export default function ProfileContainer() {
             <Avatar className="size-36">
               <AvatarImage src={profile?.image} />
               <AvatarFallback className="text-3xl uppercase">
-                {profile?.name?.split(" ").length > 1 ? (
-                  <p>
-                    {profile?.name?.split(" ")[0].slice(0, 1)}
-                    {profile?.name?.split(" ")[1].slice(0, 1)}
-                  </p>
-                ) : (
-                  profile?.name?.split(" ")[0].slice(0, 2)
-                )}
+                {(profile?.name || "")
+                  .split(" ")
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part: string) => part[0])
+                  .join("")}
               </AvatarFallback>
             </Avatar>
 
@@ -174,7 +181,7 @@ export default function ProfileContainer() {
           <Table>
             <TableCaption>A list of {profile?.name} recent orders</TableCaption>
             <TableHeader>
-              <TableRow className="bg-gray-scale-50">
+              <TableRow className="bg-gray-50">
                 {TABLE_HEADERS?.map((header) => (
                   <TableHead key={header} className="text-center">
                     {header}
@@ -183,7 +190,7 @@ export default function ProfileContainer() {
               </TableRow>
             </TableHeader>
             <TableBody className="p-6 text-center font-medium">
-              {orders?.slice(0, 6)?.map((data: TOrder) => (
+              {orders?.map((data: TOrder) => (
                 <TableRow key={data._id}>
                   <TableCell>{data.order_id}</TableCell>
                   <TableCell>
@@ -191,25 +198,10 @@ export default function ProfileContainer() {
                     {format(data.createdAt, "d MMM, yyyy")}
                   </TableCell>
                   <TableCell>${data.total?.toFixed(2)}</TableCell>
-                  <TableCell
-                    className={cn(
-                      data.status === "pending" && "text-[#5B4373]",
-                      data.status === "cancelled" && "text-red-600",
-                      data.status === "onTheWay" && "text-[#2E3559]",
-                      data.status === "processing" && "text-yellow-700",
-                      data.status === "delivered" && "text-green-600"
-                    )}
-                  >
+                  <TableCell className={cn(statusColor(data.status))}>
                     {checkStatus(data.status)}
                   </TableCell>
-                  <TableCell
-                    className={cn(
-                      data.payment_status === "paid" && "text-green-600",
-                      data.payment_status === "pending" && "text-red-600",
-                      data.payment_status === "cashOnDelivery" &&
-                        "text-yellow-700"
-                    )}
-                  >
+                  <TableCell className={cn(paymentStatusColor(data.payment_status))}>
                     {checkPaymentStatus(data.payment_status)}
                   </TableCell>
                   <TableCell>
@@ -225,6 +217,11 @@ export default function ProfileContainer() {
               ))}
             </TableBody>
           </Table>
+          {!orders?.length && (
+            <p className="px-4 py-6 text-center text-gray-500">
+              No orders yet.
+            </p>
+          )}
         </div>
       )}
     </div>

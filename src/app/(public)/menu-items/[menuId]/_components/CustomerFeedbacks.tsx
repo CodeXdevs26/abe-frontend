@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Rating } from "@/components/ui/rating";
 import { calculateTime } from "@/utils/formatDistance";
 
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
+import nonUser from "@/assets/image/user-profile/nonUser.png";
 import { useState } from "react";
 
 const CustomerFeedbacks = ({
@@ -17,7 +18,7 @@ const CustomerFeedbacks = ({
   const [showFeedbacks, setShowFeedbacks] = useState(4);
 
   return (
-    <div>
+    <div id="reviews">
       <h1 className=" text-xl font-semibold text-primary-black lg:text-2xl xl:text-4xl">
         Customer Feedback
       </h1>
@@ -30,17 +31,17 @@ const CustomerFeedbacks = ({
               <ReviewSkeleton />
             </div>
           ))
-      ) : reviews?.length < 1 ? (
+      ) : !reviews?.length ? (
         <div className="mt-20">
-          <p className="text-lg text-gray-500">No data found!</p>
+          <p className="text-lg text-gray-500">No reviews yet.</p>
         </div>
       ) : (
         <div className="lg:w-3/4">
           {/*feedbacks */}
           {reviews?.slice(0, showFeedbacks)?.map((review, index) => (
-            <div className="mt-6" key={index} id="#reviews">
+            <div className="mt-6" key={review?._id || index}>
               <div>
-                <div className="flex justify-between gap-x-8">
+                <div className="flex flex-wrap justify-between gap-x-8 gap-y-2">
                   <div className="flex items-center gap-3">
                     {review?.user?.image ? (
                       <Image
@@ -48,15 +49,15 @@ const CustomerFeedbacks = ({
                         alt="userImage"
                         width={950}
                         height={700}
-                        className="size-14 rounded-full"
+                        className="size-14 rounded-full object-cover"
                       ></Image>
                     ) : (
                       <Image
-                        src="/nonUser.png"
+                        src={nonUser}
                         alt="userImage"
-                        width={950}
-                        height={700}
-                        className="size-14 rounded-full"
+                        width={56}
+                        height={56}
+                        className="size-14 rounded-full object-cover"
                       ></Image>
                     )}
 
@@ -75,25 +76,24 @@ const CustomerFeedbacks = ({
                   {review?.text}
                 </p>
               </div>
-              {index === 3 ? "" : <hr className="mt-5" />}
+              <hr className="mt-5" />
             </div>
           ))}
-          {4 < reviews?.length && (
-            <div className="mt-5 flex justify-end">
-              {showFeedbacks > reviews?.length ? (
+          {reviews.length > 4 && (
+            <div className="mt-5 flex justify-end gap-2">
+              {showFeedbacks > 4 && (
                 <Button
                   variant="outline"
                   className="rounded-full"
                   onClick={() => setShowFeedbacks(4)}
-                  disabled={showFeedbacks <= 4}
                 >
-                  Show {showFeedbacks <= 4 ? "more" : "less"}
+                  Show less
                 </Button>
-              ) : (
+              )}
+              {showFeedbacks < reviews.length && (
                 <Button
                   variant="outline"
                   className="rounded-full"
-                  disabled={showFeedbacks >= reviews?.length}
                   onClick={() => setShowFeedbacks(showFeedbacks + 4)}
                 >
                   Show more

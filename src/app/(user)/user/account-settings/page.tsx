@@ -4,7 +4,7 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Account Settings",
-  description: "Account Settings page of Chez Tati",
+  description: "Manage your Discount Me profile, billing address and password.",
 };
 
 const AccountSettingPage = () => {

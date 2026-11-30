@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import MovementElement from "@/components/animation/MovementElement";
 import { useSetForgottenPasswordMutation } from "@/redux/apis/authApi";
 import handleMutation from "@/utils/handleMutation";
-import { TResponse } from "@/types";
+import { toast } from "sonner";
 
 // Define form data types
 interface FormData {
@@ -32,14 +32,17 @@ const SetNewPasswordFrom = () => {
     watch,
   } = useForm<FormData>();
 
-  const onSuccess = (res: TResponse<any>) => {
+  const onSuccess = () => {
     router.push("/sign-in");
   };
 
   const onSubmit = async (data: FormData) => {
-    data.email = email as string;
+    if (!email) {
+      toast.error("Email is missing. Please restart the password reset.");
+      return;
+    }
     handleMutation(
-      { email: data.email, password: data.confirmPassword },
+      { email, password: data.confirmPassword },
       setPassword,
       "Setting new password...",
       onSuccess
@@ -47,8 +50,8 @@ const SetNewPasswordFrom = () => {
   };
 
   return (
-    <MovementElement duration={0.8}>
-      <Card className="xl:w-[650px] md:w-[500px] shadow-md hover:shadow-xl">
+    <MovementElement duration={0.8} className="w-full max-w-[650px]">
+      <Card className="w-full shadow-md hover:shadow-xl">
         <CardHeader>
           <CardTitle className="text-center md:text-4xl font-semibold text-2xl">
             Set New Password
@@ -66,8 +69,8 @@ const SetNewPasswordFrom = () => {
                   {...register("newPassword", {
                     required: "New Password is required",
                     minLength: {
-                      value: 6,
-                      message: "Password must be at least 6 characters long",
+                      value: 7,
+                      message: "Password must be at least 7 characters long",
                     },
                     pattern: {
                       value: /^(?=.*[A-Z])(?=.*[!@#$%^&*])/,
@@ -78,8 +81,10 @@ const SetNewPasswordFrom = () => {
                 />
 
                 {/* Eye icon to toggle password visibility */}
-                <div
-                  className="absolute right-3 top-1/3 -translate-y-1/2 transform cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? (
@@ -87,7 +92,7 @@ const SetNewPasswordFrom = () => {
                   ) : (
                     <Eye color="#1A1A1A" />
                   )}
-                </div>
+                </button>
               </div>
               {errors.newPassword && (
                 <p className="-mt-2 text-sm text-red-500">
@@ -100,7 +105,7 @@ const SetNewPasswordFrom = () => {
                 <Input
                   id="confirmPassword"
                   placeholder={"Confirm Password"}
-                  type={showPassword ? "text" : "password"}
+                  type={showConfirmPassword ? "text" : "password"}
                   {...register("confirmPassword", {
                     required: "Confirm Password is required",
                     validate: (value) => {
@@ -112,8 +117,10 @@ const SetNewPasswordFrom = () => {
                 />
 
                 {/* Eye icon to toggle password visibility */}
-                <div
-                  className="absolute right-3 top-1/3 -translate-y-1/2 transform cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
                   onClick={() => setConfirmShowPassword(!showConfirmPassword)}
                 >
                   {showConfirmPassword ? (
@@ -121,7 +128,7 @@ const SetNewPasswordFrom = () => {
                   ) : (
                     <Eye color="#1A1A1A" />
                   )}
-                </div>
+                </button>
               </div>
               {errors.confirmPassword && (
                 <p className="-mt-2 text-sm text-red-500">

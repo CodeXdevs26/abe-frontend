@@ -26,7 +26,6 @@ const PhoneInput = React.forwardRef(
   ({ className, onChange, ...props }, ref) => {
     return (
       <RPNInput.default
-        value={"+88017431343534"}
         //@ts-ignore
         ref={ref}
         className={cn("flex", className)}

@@ -13,10 +13,14 @@ const orderApi = baseApi.injectEndpoints({
       invalidatesTags: ["order", "cart"],
     }),
     getMyOrders: builder.query({
-      query: () => {
+      query: (params) => {
         return {
-          url: "/orders/user?fields=total createdAt status payment_status  order_id",
+          url: "/orders/user",
           method: "GET",
+          params: {
+            fields: "total,createdAt,status,payment_status,order_id",
+            ...params,
+          },
         }
       },
       providesTags: ["order"],

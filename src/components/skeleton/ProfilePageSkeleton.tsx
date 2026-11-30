@@ -40,15 +40,15 @@ export const BillingCardSkeleton = () => {
 
       {/* Contact Details Skeleton */}
       <div className="space-y-4 text-lg">
-        <p className="flex items-center gap-x-3 font-medium text-primary-black/75">
+        <div className="flex items-center gap-x-3 font-medium text-primary-black/75">
           <Skeleton className="w-2/3 h-5 rounded-md" />
-        </p>
-        <p className="flex items-center gap-x-3 font-medium text-primary-black/75">
+        </div>
+        <div className="flex items-center gap-x-3 font-medium text-primary-black/75">
           <Skeleton className="w-2/3 h-5 rounded-md" />
-        </p>
-        <p className="flex items-center gap-x-3 font-medium text-primary-black/75">
+        </div>
+        <div className="flex items-center gap-x-3 font-medium text-primary-black/75">
           <Skeleton className="w-2/3 h-5 rounded-md" />
-        </p>
+        </div>
       </div>
 
       {/* Edit Address Button Skeleton */}
@@ -61,7 +61,7 @@ export const OrderHistorySkeleton = () => {
   return (
     <Table>
       <TableHeader>
-        <TableRow className="bg-gray-scale-50">
+        <TableRow className="bg-gray-50">
           {Array.from({ length: 6 }).map((_, index) => (
             <TableHead key={index} className="text-center">
               <Skeleton className="w-24 h-5 mx-auto rounded-md" />

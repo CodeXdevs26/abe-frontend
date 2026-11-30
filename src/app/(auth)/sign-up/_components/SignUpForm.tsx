@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import MovementElement from "@/components/animation/MovementElement";
 import { useRouter } from "next/navigation";
-import { TResponse } from "@/types";
 import { useSignUpMutation } from "@/redux/apis/authApi";
 import handleMutation from "@/utils/handleMutation";
 
@@ -43,8 +42,10 @@ const SignUpForm = () => {
   const email = watch("email");
 
   const router = useRouter();
-  const onSignUpSuccess = (res: TResponse<{ token: string }>) => {
-    return router.push(`/verify-otp?email=${email}&verify_account=true`);
+  const onSignUpSuccess = () => {
+    return router.push(
+      `/verify-otp?email=${encodeURIComponent(email)}&verify_account=true`
+    );
   };
 
   const onSubmit = async (data: FieldValues) => {
@@ -55,10 +56,10 @@ const SignUpForm = () => {
   };
 
   return (
-    <MovementElement duration={0.8}>
-      <Card className="xl:w-[650px] md:w-[500px] shadow-md hover:shadow-xl">
+    <MovementElement duration={0.8} className="w-full max-w-[650px]">
+      <Card className="w-full shadow-md hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-center text-4xl font-semibold">
+          <CardTitle className="text-center text-3xl font-semibold md:text-4xl">
             Create Account
           </CardTitle>
         </CardHeader>
@@ -90,7 +91,7 @@ const SignUpForm = () => {
                     required: "Email is required",
                     pattern: {
                       value:
-                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
+                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
                       message: "Please enter a valid email address",
                     },
                   })}
@@ -110,8 +111,8 @@ const SignUpForm = () => {
                     {...register("password", {
                       required: "Password is required",
                       minLength: {
-                        value: 6,
-                        message: "Password must be at least 6 characters long",
+                        value: 7,
+                        message: "Password must be at least 7 characters long",
                       },
                       pattern: {
                         value: /^(?=.*[A-Z])(?=.*[!@#$%^&*])/,
@@ -122,16 +123,18 @@ const SignUpForm = () => {
                   />
 
                   {/* Eye icon to toggle password visibility */}
-                  <div
-                    className="absolute right-3 top-1/3 -translate-y-1/2 transform cursor-pointer"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
+                  <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
                     {showPassword ? (
                       <Eye color="#1A1A1A" />
                     ) : (
                       <EyeOff color="#1A1A1A" />
                     )}
-                  </div>
+                  </button>
                 </div>
                 {errors.password && (
                   <p className="text-sm text-red-500 mt-2">
@@ -158,16 +161,18 @@ const SignUpForm = () => {
                   />
 
                   {/* Eye icon to toggle password visibility */}
-                  <div
-                    className="absolute right-3 top-1/3 -translate-y-1/2 transform cursor-pointer"
-                    onClick={() => setConfirmShowPassword(!showConfirmPassword)}
-                  >
+                  <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  onClick={() => setConfirmShowPassword(!showConfirmPassword)}
+                >
                     {showConfirmPassword ? (
                       <Eye color="#1A1A1A" />
                     ) : (
                       <EyeOff color="#1A1A1A" />
                     )}
-                  </div>
+                  </button>
                 </div>
                 {errors.confirmPassword && (
                   <p className="text-sm text-red-500 mt-2">

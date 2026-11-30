@@ -13,10 +13,9 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 const TopRestaurant = () => {
-  const params = { sort: "ratings", limit: 12};
+  const params = { sort: "-ratings", limit: 12 };
   const { data, isLoading } = useGetStoresQuery(params);
   const stores = data?.data?.data;
-  console.log("stores", data);
 
   return (
     <div>

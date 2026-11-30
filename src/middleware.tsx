@@ -4,6 +4,13 @@ import type { NextRequest } from "next/server";
 
 const authRoutes = ["/sign-in", "/sign-up"];
 
+const toSignIn = (request: NextRequest) => {
+  const target = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  return NextResponse.redirect(
+    new URL(`/sign-in?redirect=${encodeURIComponent(target)}`, request.url)
+  );
+};
+
 export function middleware(request: NextRequest) {
   const pathName = request.nextUrl.pathname;
   const userAccessToken = request.cookies.get("userAccessToken")?.value;
@@ -12,39 +19,40 @@ export function middleware(request: NextRequest) {
   if (userAccessToken) {
     try {
       user = jwtDecode(userAccessToken);
-    } catch (error) {
-      // Handle token decoding error (invalid token)
-      return NextResponse.redirect(
-        new URL(`/sign-in?redirect=${pathName}`, request.url)
-      );
+    } catch {
+      // Invalid token: drop it so the user is not stuck in a redirect loop.
+      const response = authRoutes.includes(pathName)
+        ? NextResponse.next()
+        : toSignIn(request);
+      response.cookies.delete("userAccessToken");
+      return response;
     }
   }
 
-  // If no token or invalid token, redirect to sign-in if not on auth routes
+  // No (valid) token: only the auth pages are reachable.
   if (!userAccessToken || !user) {
     if (authRoutes.includes(pathName)) {
       return NextResponse.next();
     }
-    return NextResponse.redirect(
-      new URL(`/sign-in?redirect=${pathName}`, request.url)
-    );
+    return toSignIn(request);
   }
 
-  // If authenticated user tries to access auth routes, redirect to home
+  // Authenticated users do not need the auth pages.
   if (authRoutes.includes(pathName)) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 }
 
-// See "Matching Paths" below to learn more
+// NOTE: this is a UX gate only (the JWT is decoded, not signature-verified);
+// the backend must authorize every API request itself.
 export const config = {
-  // NOTE: this is a UX gate only (the JWT is decoded, not signature-verified);
-  // the backend must authorize every API request itself.
   matcher: [
     "/user/:path*",
     "/cart",
     "/checkout/:path*",
     "/review/:path*",
+    "/coupon",
     "/sign-in",
+    "/sign-up",
   ],
 };
