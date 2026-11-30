@@ -3,13 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChangePasswordMutation } from "@/redux/apis/authApi";
-import getUserByToken from "@/utils/getUserByToken";
 import handleMutation from "@/utils/handleMutation";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
-import Cookies from "js-cookie";
-import { TJwtPayload } from "@/types";
+import { useRouter } from "next/navigation";
+import { useAppDispatch } from "@/redux/hooks/hooks";
+import { logOut } from "@/redux/slices/auth/authSlice";
 
 type ChangePasswordFormInputs = {
   oldPassword: string;
@@ -18,19 +18,18 @@ type ChangePasswordFormInputs = {
 };
 
 const ChangePasswordForm = () => {
-  const refreshToken = Cookies.get("refreshToken");
-  const user = getUserByToken(refreshToken!) as TJwtPayload;
+  const router = useRouter();
+  const dispatch = useAppDispatch();
   const {
     register,
     handleSubmit,
     formState: { errors },
     watch,
-    reset,
   } = useForm<ChangePasswordFormInputs>();
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [changePassword] = useChangePasswordMutation();
+  const [changePassword, { isLoading }] = useChangePasswordMutation();
 
   const onSubmit: SubmitHandler<ChangePasswordFormInputs> = async (
     data: ChangePasswordFormInputs
@@ -38,14 +37,16 @@ const ChangePasswordForm = () => {
     const bodyData = {
       oldPassword: data.oldPassword,
       newPassword: data.newPassword,
-      email: user?.email,
     };
 
     handleMutation(
       bodyData,
       changePassword,
       "Password is being changed...",
-      () => reset()
+      () => {
+        dispatch(logOut());
+        router.push("/sign-in");
+      }
     );
   };
 
@@ -58,7 +59,7 @@ const ChangePasswordForm = () => {
           {/* Current password */}
           <div className="flex-1">
             <div className="relative flex flex-col space-y-1.5">
-              <Label>Current Password</Label>
+              <Label htmlFor="currentPassword">Current Password</Label>
               <Input
                 type={showOldPassword ? "text" : "password"}
                 {...register("oldPassword", {
@@ -68,16 +69,18 @@ const ChangePasswordForm = () => {
                 placeholder="Current Password"
               />
 
-              <div
-                className="absolute right-3 top-1/3 transform cursor-pointer"
-                onClick={() => setShowOldPassword(!showOldPassword)}
-              >
+              <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 bottom-2.5"
+                  onClick={() => setShowOldPassword(!showOldPassword)}
+                >
                 {showOldPassword ? (
                   <EyeOff color="#1A1A1A" />
                 ) : (
                   <Eye color="#1A1A1A" />
                 )}
-              </div>
+              </button>
             </div>
             {errors.oldPassword && (
               <p className="mt-2 text-sm text-red-500">
@@ -91,14 +94,14 @@ const ChangePasswordForm = () => {
             {/* new password */}
             <div className="flex-1">
               <div className="relative flex flex-col space-y-1.5">
-                <Label>New Password</Label>
+                <Label htmlFor="newPassword">New Password</Label>
                 <Input
                   type={showNewPassword ? "text" : "password"}
                   {...register("newPassword", {
                     required: "New password is required",
                     minLength: {
-                      value: 6,
-                      message: "Password must be at least 6 characters long",
+                      value: 7,
+                      message: "Password must be at least 7 characters long",
                     },
                     pattern: {
                       value: /^(?=.*[A-Z])(?=.*[!@#$%^&*])/,
@@ -110,8 +113,10 @@ const ChangePasswordForm = () => {
                   placeholder="New Password"
                 />
 
-                <div
-                  className="absolute right-3 top-1/3 transform cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 bottom-2.5"
                   onClick={() => setShowNewPassword(!showNewPassword)}
                 >
                   {showNewPassword ? (
@@ -119,7 +124,7 @@ const ChangePasswordForm = () => {
                   ) : (
                     <Eye color="#1A1A1A" />
                   )}
-                </div>
+                </button>
               </div>
               {errors.newPassword && (
                 <p className="mt-2 text-sm text-red-500">
@@ -131,7 +136,7 @@ const ChangePasswordForm = () => {
             {/* confirm password */}
             <div className="flex-1">
               <div className="relative flex flex-col space-y-1.5">
-                <Label>Confirm Password</Label>
+                <Label htmlFor="confirmPassword">Confirm Password</Label>
                 <Input
                   type={showConfirmPassword ? "text" : "password"}
                   {...register("confirmPassword", {
@@ -144,8 +149,10 @@ const ChangePasswordForm = () => {
                   placeholder="Confirm Password"
                 />
 
-                <div
-                  className="absolute right-3 top-1/3 transform cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 bottom-2.5"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
                   {showConfirmPassword ? (
@@ -153,7 +160,7 @@ const ChangePasswordForm = () => {
                   ) : (
                     <Eye color="#1A1A1A" />
                   )}
-                </div>
+                </button>
               </div>
               {errors.confirmPassword && (
                 <p className="mt-2 text-sm text-red-500">
@@ -166,9 +173,10 @@ const ChangePasswordForm = () => {
           {/* submit button */}
           <Button
             type="submit"
+            disabled={isLoading}
             className="mt-7 rounded-full bg-primary-color px-10"
           >
-            Change Password
+            {isLoading ? "Changing..." : "Change Password"}
           </Button>
         </form>
       </div>

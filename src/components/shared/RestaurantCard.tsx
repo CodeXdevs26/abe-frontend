@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "../ui/card";
 import { TRestaurant } from "@/types";
@@ -16,13 +16,13 @@ const RestaurantCard = ({ data }: { data: TRestaurant }) => {
     if (data?.location && getAddress) {
       const getLocation = async () => {
         try {
-          const location = (await getAddress(
+          const address = await getAddress(
             data.location.coordinates[1],
             data.location.coordinates[0]
-          )) as string;
-          setLocation(location);
-        } catch (error) {
-          console.error(error);
+          );
+          if (address) setLocation(address);
+        } catch {
+          // keep the placeholder when the address cannot be resolved
         }
       };
 
@@ -31,11 +31,12 @@ const RestaurantCard = ({ data }: { data: TRestaurant }) => {
   }, [data, getAddress]);
 
   return (
-    <Card className="border-light-gray max-w-[320px] md:max-w-[400px]  lg:max-w-[450px] hover:shadow-2xl hover:border-2 duration-100 ease-in ">
+    <Card className="w-full max-w-[450px] border-light-gray duration-100 ease-in hover:border-2 hover:shadow-2xl">
       <CardHeader className="px-4 py-3">
         <Image
-          src={data?.cover_images[0]}
-          alt="restaurant_image"
+          src={data?.cover_images?.[0] || "/restaurant_image.png"}
+          fallbackSrc="/restaurant_image.png"
+          alt={data?.name || "restaurant"}
           width={1200}
           height={1200}
           quality={100}
@@ -48,14 +49,14 @@ const RestaurantCard = ({ data }: { data: TRestaurant }) => {
             {data?.name}
           </h1>
           <div className="flex items-center gap-x-2">
-            <Image src={star} alt="restaurant_image" className="size-6"></Image>
+            <Image src={star} alt="rating" className="size-6"></Image>
             <span className="text-primary-black/80 font-medium">
               ({data?.ratings})
             </span>
           </div>
         </div>
-        <p className="flex  gap-x-1">
-          <MapPin size={20} color="#9A9CAA" /> {location}
+        <p className="flex gap-x-1 break-words">
+          <MapPin size={20} color="#9A9CAA" className="shrink-0" /> {location}
         </p>
         <p className="text-sm">
           {data?.description?.slice(0, 60)}{" "}

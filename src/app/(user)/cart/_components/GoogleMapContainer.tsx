@@ -9,153 +9,145 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Search, MapPinHouse } from "lucide-react";
 import Spinner from "@/components/animation/spinner";
+import { toast } from "sonner";
+import { GOOGLE_MAPS_LOADER_OPTIONS } from "@/lib/googleMaps";
+import { TShippingLocation } from "@/hooks/useShippingLocation";
 
 interface GoogleMapContainerProps {
   latitude: number;
-  setLatitude: (lat: number) => void;
   longitude: number;
-  setLongitude: (lng: number) => void;
   address: string;
-  setAddress: (address: string) => void;
+  onChange: (location: Partial<TShippingLocation>) => void;
   className?: string;
 }
 
 const GoogleMapContainer: React.FC<GoogleMapContainerProps> = ({
   latitude,
-  setLatitude,
   longitude,
-  setLongitude,
   address,
-  setAddress,
+  onChange,
   className,
 }) => {
   const [map, setMap] = useState<google.maps.Map | null>(null);
-  const searchInputRef = useRef<google.maps.places.SearchBox | null>(null);
+  const searchBoxRef = useRef<google.maps.places.SearchBox | null>(null);
+  const hasLocation = latitude !== 0 || longitude !== 0;
 
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAP_API_KEY as string,
-    libraries: ["places"],
-  });
+  const { isLoaded, loadError } = useLoadScript(GOOGLE_MAPS_LOADER_OPTIONS);
 
   const center = useMemo(
     () => ({ lat: latitude, lng: longitude }),
     [latitude, longitude]
   );
 
-  const changeCoordinates = (coord: google.maps.MapMouseEvent) => {
-    if (coord.latLng) {
-      setLatitude(coord.latLng.lat());
-      setLongitude(coord.latLng.lng());
-      setAddressFromCoord(coord.latLng.lat(), coord.latLng.lng());
-    }
-  };
-
   useEffect(() => {
-    if (map) {
+    if (map && hasLocation) {
       map.panTo({ lat: latitude, lng: longitude });
     }
-  }, [latitude, longitude, map]);
-
-  const handlePlacesChanged = () => {
-    if (searchInputRef.current) {
-      const places = searchInputRef.current.getPlaces();
-      if (places && places.length > 0) {
-        const place = places[0];
-        setAddress(place.formatted_address || "");
-        setLatitude(place.geometry?.location?.lat() || latitude);
-        setLongitude(place.geometry?.location?.lng() || longitude);
-      }
-    }
-  };
-
-  const handleLocateMe = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          setLatitude(latitude);
-          setLongitude(longitude);
-          setAddressFromCoord(latitude, longitude);
-        },
-        (error) => {
-          console.error("Error getting location:", error);
-        }
-      );
-    }
-  };
-
-  const handleMapClick = (event: google.maps.MapMouseEvent) => {
-    if (event.latLng) {
-      const lat = event.latLng.lat();
-      const lng = event.latLng.lng();
-      setLatitude(lat);
-      setLongitude(lng);
-      setAddressFromCoord(lat, lng);
-    }
-  };
+  }, [latitude, longitude, map, hasLocation]);
 
   const setAddressFromCoord = (lat: number, lng: number) => {
     const geocoder = new google.maps.Geocoder();
     geocoder.geocode({ location: { lat, lng } }, (results, status) => {
       if (status === "OK" && results && results[0]) {
-        setAddress(results[0].formatted_address);
-      } else {
-        console.error("Geocoder failed due to: ", status);
+        onChange({ address: results[0].formatted_address });
       }
     });
   };
 
+  const setPoint = (lat: number, lng: number) => {
+    onChange({ latitude: lat, longitude: lng });
+    setAddressFromCoord(lat, lng);
+  };
+
+  const handlePlacesChanged = () => {
+    const place = searchBoxRef.current?.getPlaces()?.[0];
+    const location = place?.geometry?.location;
+    if (!place || !location) return;
+    onChange({
+      address: place.formatted_address || "",
+      latitude: location.lat(),
+      longitude: location.lng(),
+    });
+  };
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      toast.error("Geolocation is not supported by this browser.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => setPoint(position.coords.latitude, position.coords.longitude),
+      () => toast.error("Could not get your location. Please allow access.")
+    );
+  };
+
+  const handleMapClick = (event: google.maps.MapMouseEvent) => {
+    if (event.latLng) setPoint(event.latLng.lat(), event.latLng.lng());
+  };
+
+  if (loadError || !GOOGLE_MAPS_LOADER_OPTIONS.googleMapsApiKey) {
+    return (
+      <p className="py-10 text-center text-gray-600">
+        The map could not be loaded. Please try again later.
+      </p>
+    );
+  }
+
+  if (!isLoaded) {
+    return <Spinner size="80px" className="py-6" />;
+  }
+
   return (
-    <div className="h-full w-full">
-      {!isLoaded ? (
-        <Spinner size="80px" className="py-6" />
-      ) : (
+    <div className="flex h-full min-h-0 w-full flex-col gap-2">
+      <StandaloneSearchBox
+        onLoad={(ref) => (searchBoxRef.current = ref)}
+        onPlacesChanged={handlePlacesChanged}
+      >
+        <div className="relative w-full">
+          <input
+            type="text"
+            placeholder="Search your address"
+            value={address}
+            className="w-full rounded-md border border-gray-400 bg-white py-2 pl-8 pr-3 text-black"
+            onChange={(e) => onChange({ address: e.target.value })}
+          />
+          <Search
+            size={18}
+            className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+        </div>
+      </StandaloneSearchBox>
+
+      <div className="relative min-h-[240px] flex-1">
         <GoogleMap
           mapContainerClassName={cn(
-            "w-full h-full border-slate-200 border rounded-lg hover:shadow-lg transition-all duration-300 ease-in-out relative",
+            "h-full w-full rounded-lg border border-slate-200",
             className
           )}
-          center={center}
-          zoom={13}
-          onLoad={(map) => setMap(map)}
+          center={hasLocation ? center : { lat: 20, lng: 0 }}
+          zoom={hasLocation ? 13 : 2}
+          onLoad={(instance) => setMap(instance)}
           onClick={handleMapClick}
         >
-          <StandaloneSearchBox
-            onLoad={(ref) => (searchInputRef.current = ref)}
-            onPlacesChanged={handlePlacesChanged}
-          >
-            <div className="relative left-48 top-2.5 max-w-[300px]">
-              <input
-                type="text"
-                placeholder="Search your address"
-                value={address}
-                className="form-control w-full border border-gray-400 bg-white px-3 py-2 pl-8 text-black"
-                onChange={(e) => setAddress(e.target.value)}
-              />
-              <Search
-                size={18}
-                className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-            </div>
-          </StandaloneSearchBox>
-
-          <button
-            type="button"
-            onClick={handleLocateMe}
-            className="border-red flex-center absolute right-2 top-1/3 z-50 aspect-square size-10 rounded-none border-none bg-white text-gray-600 shadow"
-            title="Locate my location"
-          >
-            <MapPinHouse size={23} />
-          </button>
-
-          <Marker
-            position={{ lat: latitude, lng: longitude }}
-            draggable
-            onDragEnd={changeCoordinates}
-            animation={google.maps.Animation.DROP}
-          />
+          {hasLocation && (
+            <Marker
+              position={center}
+              draggable
+              onDragEnd={handleMapClick}
+              animation={google.maps.Animation.DROP}
+            />
+          )}
         </GoogleMap>
-      )}
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          className="absolute right-2 top-2 z-10 flex size-10 items-center justify-center bg-white text-gray-600 shadow"
+          title="Locate my location"
+          aria-label="Locate my location"
+        >
+          <MapPinHouse size={23} />
+        </button>
+      </div>
     </div>
   );
 };

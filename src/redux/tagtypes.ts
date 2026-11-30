@@ -10,4 +10,4 @@ export const tagTypes = {
 }
 
 
-export const tagTypesList = Object.values(tagTypes)
+export const tagTypesList = Object.keys(tagTypes)

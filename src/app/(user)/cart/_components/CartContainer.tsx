@@ -27,252 +27,234 @@ import {
 import { TCart } from "@/types";
 import handleMutation from "@/utils/handleMutation";
 import { ArrowLeft, X } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import GoogleMapContainer from "./GoogleMapContainer";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import ShippingLocationDialog from "./ShippingLocationDialog";
+import useShippingLocation from "@/hooks/useShippingLocation";
+
+const money = (value: number) => `$${Number(value || 0).toFixed(2)}`;
 
 const CartContainer = () => {
-  // Initialize state with quantities from productData
   const router = useRouter();
   const [increaseQuantity] = useIncreaseCartQuantityMutation();
   const [decreaseQuantity] = useDecreaseCartQuantityMutation();
   const [deleteCart] = useDeleteCartMutation();
-  const shippingLocation =
-    typeof window !== "undefined"
-      ? localStorage.getItem("shippingLocation")
-      : null;
-  const [address, setAddress] = useState(shippingLocation || "");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [isClearing, setIsClearing] = useState(false);
 
-  const coords = useSearchParams().get("coords");
-  const [latitude, setLatitude] = useState(Number(coords?.split(",")[1]) || 0);
-  const [longitude, setLongitude] = useState(
-    Number(coords?.split(",")[0]) || 0
+  const { location, setLocation, hasCoordinates, isReady } =
+    useShippingLocation();
+
+  const { data, isLoading, isError } = useGetCartsQuery(
+    hasCoordinates ? `userCoords=${location.longitude},${location.latitude}` : "",
+    { skip: !isReady }
   );
+  const carts: TCart[] | undefined = data?.data?.result;
 
-  const { data, isLoading } = useGetCartsQuery(`userCoords=${coords || null}`);
-  const carts = data?.data?.result;
-  const [quantities, setQuantities] = useState([]);
-
-  useEffect(() => {
-    const quantities = carts?.map((cart: TCart) => cart.quantity);
-    setQuantities(quantities);
-    if (carts?.length === 0) router.push("/menu-items");
-  }, [carts]);
-
-  // useEffect(() => {
-  //   localStorage.setItem("shippingLocation", address);
-  //   if (window !== undefined && longitude !== 0 && latitude !== 0) {
-  //     localStorage.setItem("shippingCoords", `${longitude},${latitude}`);
-
-  //     router.push(`/cart?coords=${longitude},${latitude}`);
-  //   } else {
-  //     const shippingCoords = localStorage.getItem("shippingCoords");
-  //     setLatitude(Number(shippingCoords?.split(",")[1]) || 0);
-  //     setLongitude(Number(shippingCoords?.split(",")[0]) || 0);
-  //     setAddress(shippingLocation || "");
-  //     router.push(`/cart?coords=${shippingCoords}`);
-  //   }
-  // }, [window, longitude, latitude, address]);
-  useEffect(() => {
-    if (longitude !== 0 && latitude !== 0) {
-      // Save location to local storage
-      localStorage.setItem("shippingLocation", address);
-      localStorage.setItem("shippingCoords", `${longitude},${latitude}`);
-
-      // Update the URL to reflect coordinates
-      router.push(`/cart?coords=${longitude},${latitude}`);
-    } else {
-      const shippingCoords = localStorage.getItem("shippingCoords");
-      if (shippingCoords) {
-        setLatitude(Number(shippingCoords.split(",")[1]) || 0);
-        setLongitude(Number(shippingCoords.split(",")[0]) || 0);
-      }
-      setAddress(shippingLocation || "");
-      router.push(`/cart?coords=${shippingCoords}`);
-    }
-  }, [longitude, latitude, address]); // Only trigger when latitude, longitude, or address changes
-
-  const handleQuantityChange = (idx: number, change: number, id: string) => {
-    setQuantities((prevQuantities: any) =>
-      prevQuantities.map((quantity: number, index: number) =>
-        index === idx ? Math.max(quantity + change, 0) : quantity
-      )
+  const changeQuantity = async (id: string, change: 1 | -1) => {
+    setBusyId(id);
+    await handleMutation(
+      id,
+      change === 1 ? increaseQuantity : decreaseQuantity,
+      change === 1 ? "Quantity increasing..." : "Quantity decreasing..."
     );
-    if (change === -1) {
-      handleMutation(id, decreaseQuantity, "Quantity decreasing...");
-    } else if (change === 1) {
-      handleMutation(id, increaseQuantity, "Quantity increasing...");
+    setBusyId(null);
+  };
+
+  const handleDeleteCart = async (id: string) => {
+    setBusyId(id);
+    await handleMutation(id, deleteCart, "Removing item...");
+    setBusyId(null);
+  };
+
+  const handleClearCart = async () => {
+    if (!carts?.length) return;
+    setIsClearing(true);
+    try {
+      await Promise.all(carts.map((cart) => deleteCart(cart._id).unwrap()));
+      toast.success("Cart cleared");
+    } catch {
+      toast.error("Could not clear the cart");
+    } finally {
+      setIsClearing(false);
     }
   };
 
-  const handleDeleteCart = (id: string) => {
-    handleMutation(id, deleteCart, "Cart deleting...");
-  };
-
-  const subTotal = carts?.reduce(
-    (acc: any, cart: TCart) => acc + cart?.subtotal,
+  const subTotal = (carts || []).reduce(
+    (acc, cart) => acc + Number(cart?.subtotal || 0),
     0
   );
-  const shippingFee = !coords ? 0 : data?.data?.totalShippingFee || 0;
+  const shippingFee = hasCoordinates
+    ? Number(data?.data?.totalShippingFee || 0)
+    : 0;
 
-  const handleProceed = () => {
-    router.push(`/checkout?coords=${coords}`);
-  };
+  if (isLoading || !isReady) return <CartPageSkeleton />;
 
-  return isLoading ? (
-    <CartPageSkeleton />
-  ) : carts ? (
+  if (isError || !carts) {
+    return (
+      <div className="py-20 text-center text-lg text-gray-600">
+        <p>Could not load your cart. Please try again.</p>
+      </div>
+    );
+  }
+
+  if (carts.length === 0) {
+    return (
+      <div className="space-y-4 py-20 text-center text-lg text-gray-600">
+        <p>Your cart is empty.</p>
+        <Link href="/menu-items">
+          <Button className="bg-primary-color">Browse items</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
     <div>
       <MovementElement duration={0.3}>
-        <div className="mt-8 grid grid-cols-1 xl:grid-cols-3 xl:gap-x-7 gap-y-5 items-center justify-center">
-          <div className="col-span-2 shadow-md py-5 rounded-md border">
-            <Table className="lg:text-lg w-full overflow-x-auto">
+        <div className="mt-8 grid grid-cols-1 items-start gap-y-5 xl:grid-cols-3 xl:gap-x-7">
+          <div className="rounded-md border py-5 shadow-md xl:col-span-2">
+            <Table className="lg:text-lg">
               <TableHeader>
                 <TableRow>
                   <TableHead>Product</TableHead>
                   <TableHead>Price</TableHead>
                   <TableHead>Quantity</TableHead>
                   <TableHead>Subtotal</TableHead>
-                  <TableHead className="text-right"></TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Remove</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {carts?.map((cart: TCart, idx: number) => (
-                  <TableRow key={idx}>
-                    <TableCell className="font-medium min-w-fit">
-                      <div className="lg:text-lg text-sm flex flex-col lg:flex-row items-center gap-3 min-w-fit">
-                        <Image
-                          src={cart?.product?.images[0]}
-                          alt="product_image"
-                          width={950}
-                          height={700}
-                          className="md:size-28 size-16"
-                        />
-                        <p className="truncate">{cart?.product?.name}</p>
+                {carts.map((cart) => (
+                  <TableRow key={cart._id}>
+                    <TableCell className="min-w-[140px] font-medium">
+                      <div className="flex flex-col items-center gap-3 text-sm lg:flex-row lg:text-lg">
+                        {cart?.product?.images?.[0] && (
+                          <Image
+                            src={cart.product.images[0]}
+                            alt={cart.product.name || "product"}
+                            width={950}
+                            height={700}
+                            className="size-16 object-cover md:size-28"
+                          />
+                        )}
+                        <p className="max-w-[160px] truncate">
+                          {cart?.product?.name}
+                        </p>
                       </div>
                     </TableCell>
-                    <TableCell>${cart?.product?.price}</TableCell>
+                    <TableCell>{money(cart?.product?.price)}</TableCell>
                     <TableCell>
-                      {/* quantity */}
-                      <div className="border-2  rounded-full flex items-center gap-x-3 max-w-fit ">
+                      <div className="flex max-w-fit items-center gap-x-3 rounded-full border-2">
                         <button
-                          onClick={() =>
-                            handleQuantityChange(idx, -1, cart?._id)
-                          }
-                          className={`bg-primary-gray shadow-md size-10 flex justify-center items-center rounded-full hover:bg-primary-color hover:text-primary-white hover:shadow-2xl ease-in duration-300`}
-                          disabled={quantities?.[idx] === 0}
+                          type="button"
+                          aria-label="Decrease quantity"
+                          onClick={() => changeQuantity(cart._id, -1)}
+                          disabled={busyId === cart._id || isClearing}
+                          className="flex size-10 items-center justify-center rounded-full bg-primary-gray shadow-md duration-300 ease-in hover:bg-primary-color hover:text-primary-white hover:shadow-2xl disabled:opacity-50"
                         >
                           -
                         </button>
-                        <p>{quantities?.[idx]}</p>
+                        <p>{cart.quantity}</p>
                         <button
-                          onClick={() =>
-                            handleQuantityChange(idx, 1, cart?._id)
-                          }
-                          className="bg-primary-gray shadow-md size-10 flex justify-center items-center rounded-full hover:bg-primary-color hover:text-primary-white hover:shadow-2xl ease-in duration-300"
+                          type="button"
+                          aria-label="Increase quantity"
+                          onClick={() => changeQuantity(cart._id, 1)}
+                          disabled={busyId === cart._id || isClearing}
+                          className="flex size-10 items-center justify-center rounded-full bg-primary-gray shadow-md duration-300 ease-in hover:bg-primary-color hover:text-primary-white hover:shadow-2xl disabled:opacity-50"
                         >
                           +
                         </button>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      ${(cart?.product?.price * quantities?.[idx]).toFixed(2)}
-                    </TableCell>
+                    <TableCell>{money(cart.subtotal)}</TableCell>
                     <TableCell className="text-right">
-                      <div
-                        onClick={() => handleDeleteCart(cart?._id)}
-                        className="border size-8  rounded-full flex justify-center items-center cursor-pointer hover:bg-gray-300 group duration-300"
+                      <button
+                        type="button"
+                        aria-label="Remove item"
+                        onClick={() => handleDeleteCart(cart._id)}
+                        disabled={busyId === cart._id || isClearing}
+                        className="group ml-auto flex size-8 items-center justify-center rounded-full border duration-300 hover:bg-gray-300 disabled:opacity-50"
                       >
                         <X
                           size={20}
-                          className="group-hover:text-red-700 duration-300"
+                          className="duration-300 group-hover:text-red-700"
                         />
-                      </div>
+                      </button>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
             <hr />
-            <div className="flex flex-wrap gap-2 md:justify-between items-center justify-center px-4 mt-5">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 px-4 md:justify-between">
               <Link href="/menu-items">
-                <Button className="bg-primary-gray text-primary-black hover:text-primary-white hover:bg-gray-500 ease-in duration-300 group overflow-hidden">
-                  <ArrowLeft className="group-hover:-translate-x-10 ease-in duration-500"></ArrowLeft>
+                <Button className="group overflow-hidden bg-primary-gray text-primary-black duration-300 ease-in hover:bg-gray-500 hover:text-primary-white">
+                  <ArrowLeft className="duration-500 ease-in group-hover:-translate-x-10"></ArrowLeft>
                   Return to shop
                 </Button>
               </Link>
-              <Button className="bg-primary-gray text-primary-black  hover:text-primary-white hover:bg-gray-500 duration-300">
-                Clear Cart
+              <Button
+                onClick={handleClearCart}
+                disabled={isClearing}
+                className="bg-primary-gray text-primary-black duration-300 hover:bg-gray-500 hover:text-primary-white"
+              >
+                {isClearing ? "Clearing..." : "Clear Cart"}
               </Button>
             </div>
           </div>
 
           {/* cart statistics */}
-          <Card className="shadow-md hover:border hover:border-primary-color/50 duration-300">
+          <Card className="shadow-md duration-300 hover:border hover:border-primary-color/50">
             <CardHeader>
-              <div className="flex justify-between items-center gap-8">
-                <CardTitle className="font-semibold text-xl">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <CardTitle className="text-xl font-semibold">
                   Cart Total
                 </CardTitle>
-                <div>
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button>Shipping location</Button>
-                    </DialogTrigger>
-                    <DialogContent className="lg:min-w-[1000px] md:min-w-[700px] min-w-[300px] lg:h-[80vh] md:h-[70vh] h-[55vh]">
-                      <DialogTitle>Shipping location</DialogTitle>
-                      <div className="min-h-full">
-                        <GoogleMapContainer
-                          className={""}
-                          address={address}
-                          setAddress={setAddress}
-                          latitude={latitude}
-                          setLatitude={setLatitude}
-                          longitude={longitude}
-                          setLongitude={setLongitude}
-                        />
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </div>
+                <ShippingLocationDialog
+                  location={location}
+                  onChange={setLocation}
+                >
+                  <Button>Shipping location</Button>
+                </ShippingLocationDialog>
               </div>
+              {location.address && (
+                <p className="break-words text-sm text-gray-500">
+                  {location.address}
+                </p>
+              )}
             </CardHeader>
             <CardContent>
-              <div>
-                <div className="flex justify-between py-5">
-                  <p>Subtotal:</p>
-                  <p className="font-medium">${subTotal?.toFixed(2) || 0}</p>
-                </div>
-                <hr />
-                <div className="flex justify-between py-5">
-                  <p>Shipping:</p>
-                  {shippingFee == 0 ? (
-                    <p className="text-sm text-gray-500">
-                      Select shipping location
-                    </p>
-                  ) : (
-                    <p className="font-medium">${shippingFee}</p>
-                  )}
-                </div>
-                <hr />
-                <div className="flex justify-between py-5">
-                  <p>Total:</p>
-                  <p className="font-medium">${shippingFee + subTotal || 0}</p>
-                </div>
+              <div className="flex justify-between py-5">
+                <p>Subtotal:</p>
+                <p className="font-medium">{money(subTotal)}</p>
+              </div>
+              <hr />
+              <div className="flex justify-between gap-2 py-5">
+                <p>Shipping:</p>
+                {hasCoordinates ? (
+                  <p className="font-medium">{money(shippingFee)}</p>
+                ) : (
+                  <p className="text-right text-sm text-gray-500">
+                    Select shipping location
+                  </p>
+                )}
+              </div>
+              <hr />
+              <div className="flex justify-between py-5">
+                <p>Total:</p>
+                <p className="font-medium">{money(subTotal + shippingFee)}</p>
               </div>
             </CardContent>
             <CardFooter>
               <Button
-                onClick={handleProceed}
-                className="bg-primary-color w-full rounded-full hover:bg-primary-black/80"
+                onClick={() => router.push("/checkout")}
+                className="w-full rounded-full bg-primary-color hover:bg-primary-black/80"
               >
                 Proceed to checkout
               </Button>
@@ -280,10 +262,6 @@ const CartContainer = () => {
           </Card>
         </div>
       </MovementElement>
-    </div>
-  ) : (
-    <div className="text-lg text-gray-600 text-center py-20">
-      <p>No data found!</p>
     </div>
   );
 };

@@ -7,16 +7,16 @@ import { useParams } from "next/navigation";
 
 const MenuDetailsContainer = () => {
   const params = useParams();
-  const { data, isLoading } = useGetProductsReviewQuery(params?.menuId);
+  const { data, isLoading } = useGetProductsReviewQuery(params?.menuId, {
+    skip: !params?.menuId,
+  });
   const reviewsData = data?.data;
-
-  console.log("reviewsData", reviewsData);
 
   return (
     <div className="md:space-y-16 space-y-12">
-      <MenuDetails reviewLength={reviewsData?.length}></MenuDetails>
+      <MenuDetails reviewLength={reviewsData?.length ?? 0}></MenuDetails>
       <CustomerFeedbacks
-        reviews={reviewsData}
+        reviews={reviewsData || []}
         isLoading={isLoading}
       ></CustomerFeedbacks>
     </div>

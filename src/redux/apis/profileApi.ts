@@ -17,7 +17,8 @@ const profileApi = baseApi.injectEndpoints({
           url: "/billing-address",
           method: "GET",
         }
-      }
+      },
+      providesTags: ["billing"],
     }),
     updateBillingAddress: builder.mutation({
       query: (data) => {

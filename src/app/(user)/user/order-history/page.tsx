@@ -6,7 +6,7 @@ import OrderHistory from "./_components/OrderHistrory";
 export const metadata: Metadata = {
   title: "Order History",
   description:
-    "View your past orders with Chez Tati. Track order statuses, review purchase details, and easily reorder your favorite items from your order history.",
+    "View your Discount Me orders, track their status and review what you bought.",
 };
 const OrderHistoryPage = () => {
   return (

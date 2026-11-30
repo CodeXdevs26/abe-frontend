@@ -64,7 +64,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
           {/* Stage label */}
           <div
             className={cn(
-              "mt-2 truncate text-center text-sm text-[#EA5326]",
+              "mt-2 truncate text-center text-[10px] text-[#EA5326] sm:text-sm",
               className
             )}
             style={{

@@ -10,10 +10,10 @@ import {
   useGetReviewStatsQuery,
 } from "@/redux/apis/reviewApi";
 import { Star } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
-import { useGetMeQuery } from "@/redux/apis/profileApi";
 import handleMutation from "@/utils/handleMutation";
 
 interface TReviewStats {
@@ -29,15 +29,15 @@ interface TReviewStats {
 }
 
 type FormInputs = {
-  comment: number;
+  comment: string;
 };
 
 const ProductReviewContainer = () => {
-  const { data: myData } = useGetMeQuery("");
-  const userId = myData?.data?._id;
   const productId = useSearchParams().get("product_id");
-  const { data, isLoading } = useGetReviewStatsQuery(productId);
-  const ratingData = data?.data[0] as TReviewStats;
+  const { data, isLoading } = useGetReviewStatsQuery(productId, {
+    skip: !productId,
+  });
+  const ratingData = data?.data?.[0] as TReviewStats | undefined;
   const [createReview, { isLoading: isCreating }] = useCreateReviewMutation();
 
   const {
@@ -55,7 +55,6 @@ const ProductReviewContainer = () => {
   };
   const onSubmit: SubmitHandler<FormInputs> = async (data) => {
     const reviewData = {
-      user: userId,
       stars: selectRating,
       text: data.comment,
       product: productId,
@@ -67,6 +66,17 @@ const ProductReviewContainer = () => {
   const handleRatingChange = (newRating: number) => {
     setSelectRating(newRating);
   };
+
+  if (!productId) {
+    return (
+      <div className="py-20 text-center text-lg text-gray-600">
+        <p>No product selected for review.</p>
+        <Link href="/user/order-history" className="text-primary-color underline">
+          Go to your orders
+        </Link>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return <Spinner className="md:h-[65vh] h-[50vh]" />;
@@ -80,7 +90,7 @@ const ProductReviewContainer = () => {
             <div>
               <div className="flex items-center gap-2 justify-center">
                 <h1 className="text-5xl font-medium">
-                  {ratingData?.avgRating.toFixed(1) || 0}
+                  {ratingData?.avgRating?.toFixed(1) || 0}
                 </h1>
                 <Star fill="#000" size={40}></Star>
               </div>
@@ -96,58 +106,58 @@ const ProductReviewContainer = () => {
 
           {/* previous ratings */}
           <div className="flex-1">
-            <div className="flex items-center gap-14">
+            <div className="flex items-center gap-4 sm:gap-14">
               <div className="flex gap-1 text-[#F8B84E]">
                 <h1 className="text-xl font-medium">5</h1>
                 <Star fill="#F8B84E" />
               </div>
               <Progress
                 value={ratingData?.fiveStars}
-                totalValue={ratingData?.totalReviews}
+                totalValue={ratingData?.totalReviews || 1}
                 className="max-h-[14px] max-w-[600px]"
               ></Progress>
             </div>
-            <div className="flex items-center gap-14">
+            <div className="flex items-center gap-4 sm:gap-14">
               <div className="flex gap-1 text-[#F8B84E]">
                 <h1 className="text-xl font-medium">4</h1>
                 <Star fill="#F8B84E" />
               </div>
               <Progress
                 value={ratingData?.fourStars}
-                totalValue={ratingData?.totalReviews}
+                totalValue={ratingData?.totalReviews || 1}
                 className="max-h-[14px] max-w-[600px]"
               ></Progress>
             </div>
-            <div className="flex items-center gap-14">
+            <div className="flex items-center gap-4 sm:gap-14">
               <div className="flex gap-1 text-[#F8B84E]">
                 <h1 className="text-xl font-medium">3</h1>
                 <Star fill="#F8B84E" />
               </div>
               <Progress
                 value={ratingData?.threeStars}
-                totalValue={ratingData?.totalReviews}
+                totalValue={ratingData?.totalReviews || 1}
                 className="max-h-[14px] max-w-[600px]"
               ></Progress>
             </div>
-            <div className="flex items-center gap-14">
+            <div className="flex items-center gap-4 sm:gap-14">
               <div className="flex gap-1 text-[#F8B84E]">
                 <h1 className="text-xl font-medium">2</h1>
                 <Star fill="#F8B84E" />
               </div>
               <Progress
                 value={ratingData?.twoStars}
-                totalValue={ratingData?.totalReviews}
+                totalValue={ratingData?.totalReviews || 1}
                 className="max-h-[14px] max-w-[600px]"
               ></Progress>
             </div>
-            <div className="flex items-center gap-14">
+            <div className="flex items-center gap-4 sm:gap-14">
               <div className="flex gap-1 text-[#F8B84E]">
                 <h1 className="text-xl font-medium">1</h1>
                 <Star fill="#F8B84E" />
               </div>
               <Progress
                 value={ratingData?.oneStars}
-                totalValue={ratingData?.totalReviews}
+                totalValue={ratingData?.totalReviews || 1}
                 className="max-h-[14px] max-w-[600px]"
               ></Progress>
             </div>

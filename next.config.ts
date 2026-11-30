@@ -13,20 +13,33 @@ const apiOrigin = toOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
 
 // ---------------------------------------------------------------------------
 // Remote images allowed through the Next image optimizer.
-// Uploads are stored in the backend's S3 bucket (eu-north-1). Override with a
-// comma-separated IMAGE_REMOTE_HOSTS env var, e.g.
+// Defaults cover the S3 provider, the placeholder image host used by the
+// backend defaults and Google avatars. Override with a comma-separated
+// IMAGE_REMOTE_HOSTS env var, e.g.
 //   IMAGE_REMOTE_HOSTS=my-bucket.s3.eu-north-1.amazonaws.com,cdn.example.com
 // ---------------------------------------------------------------------------
 const imageHosts = (
   process.env.IMAGE_REMOTE_HOSTS ||
-  "**.s3.eu-north-1.amazonaws.com,lh3.googleusercontent.com"
+  "s3.zenex.cloud,**.s3.eu-north-1.amazonaws.com,i.postimg.cc,lh3.googleusercontent.com"
 )
   .split(",")
   .map((h) => h.trim())
   .filter(Boolean);
 
-const remotePatterns: { protocol: "http" | "https"; hostname: string }[] =
-  imageHosts.map((hostname) => ({ protocol: "https", hostname }));
+const remotePatterns: {
+  protocol: "http" | "https";
+  hostname: string;
+  port?: string;
+}[] = imageHosts.map((hostname) => ({ protocol: "https", hostname }));
+
+// Local object storage used by the backend in development.
+if (isDev) {
+  remotePatterns.push({
+    protocol: "http",
+    hostname: "localhost",
+    port: "4568",
+  });
+}
 
 // Also allow images served by the API host itself (http only for localhost dev).
 if (apiOrigin) {
@@ -34,6 +47,7 @@ if (apiOrigin) {
   remotePatterns.push({
     protocol: api.protocol.replace(":", "") as "http" | "https",
     hostname: api.hostname,
+    ...(api.port ? { port: api.port } : {}),
   });
 }
 
@@ -84,6 +98,9 @@ const nextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns,
+    // Local object storage resolves to a loopback address, which the
+    // optimizer refuses to fetch, so skip optimization while developing.
+    unoptimized: isDev,
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
