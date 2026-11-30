@@ -20,7 +20,9 @@ const SingleRestaurantContainer = () => {
   const router = useRouter();
   const pagePostsLimit = 12;
   const params = useParams();
-  const { data, isLoading } = useGetSingleStoresQuery(params?.restaurant);
+  const { data, isLoading } = useGetSingleStoresQuery(params?.restaurant, {
+    skip: !params?.restaurant,
+  });
   const restaurant = data?.data as TRestaurant;
   const productParams = {
     sort: "-ratings",
@@ -30,7 +32,7 @@ const SingleRestaurantContainer = () => {
   };
 
   const { data: productData, isLoading: isProductLoading } =
-    useGetProductsQuery(productParams);
+    useGetProductsQuery(productParams, { skip: !restaurant?._id });
 
   const products = productData?.data?.data;
 
@@ -38,7 +40,6 @@ const SingleRestaurantContainer = () => {
     router.push(
       `/all-restaurants/${restaurant._id}?page=${page}#categoryItems`
     );
-    // searchParams.set("page", page.toString());
   };
 
   return (
@@ -51,7 +52,7 @@ const SingleRestaurantContainer = () => {
       {/* Restaurant details */}
       <div className="flex-between  md:mt-16 mt-8">
         <div className="space-y-2">
-          <h1 className="section-title">Items🔥</h1>
+          <h1 className="section-title">Items</h1>
         </div>
         <div
           className="bg-primary-green/10 py-1 px-3 rounded-full"
@@ -92,7 +93,7 @@ const SingleRestaurantContainer = () => {
           ) : (
             <div>
               <div className="md:mt-14 mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4  gap-5 ">
-                {products?.slice(0, 12)?.map((product: TProduct) => (
+                {products.map((product: TProduct) => (
                   <div key={product?._id} className="flex-center">
                     <MenuCard data={product} />
                   </div>

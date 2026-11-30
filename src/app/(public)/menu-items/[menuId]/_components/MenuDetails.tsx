@@ -14,15 +14,16 @@ import { useGetSingleProductQuery } from "@/redux/apis/productApi";
 import ProductDetailsSkeleton from "@/components/skeleton/ProductDetailsSkeleton";
 import handleMutation from "@/utils/handleMutation";
 import { useAddToCartMutation } from "@/redux/apis/cartApi";
+import useRequireAuth from "@/hooks/useRequireAuth";
 
 const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
   const [quantity, setQuantity] = useState(1);
   const params = useParams();
   const { data, isLoading } = useGetSingleProductQuery(params.menuId);
   const productData = data?.data as TProduct;
-  console.log('productData, ', productData);
   const [addToCart, { isLoading: isAddingToCart }] = useAddToCartMutation();
   const router = useRouter();
+  const requireAuth = useRequireAuth();
 
   const handleIncrementQuantity = () => {
     if (quantity >= Number(productData?.quantity)) {
@@ -33,7 +34,7 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
   };
 
   const handleDecrementQuantity = () => {
-    setQuantity(quantity - 1);
+    setQuantity(Math.max(quantity - 1, 1));
   };
 
   const OPTIONS: EmblaOptionsType = {};
@@ -56,7 +57,10 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
     }, 400);
   };
 
+  const isOutOfStock = !(Number(productData?.quantity) > 0);
+
   const handleAddToCart = async () => {
+    if (isOutOfStock || !requireAuth()) return;
     const cartData = {
       product: productData?._id,
       quantity,
@@ -69,6 +73,7 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
   };
 
   const handleBuyNow = () => {
+    if (isOutOfStock || !requireAuth()) return;
     const cartData = {
       product: productData?._id,
       quantity,
@@ -79,13 +84,13 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
   return productData ? (
     <div className="flex flex-col lg:items-center gap-7 lg:flex-row">
       {/* products images */}
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         <MenuDetailsCarousel slides={slides} options={OPTIONS} />
       </div>
 
       {/* product details */}
-      <div className="flex-1">
-        {productData?.quantity >= 0 ? (
+      <div className="min-w-0 flex-1">
+        {!isOutOfStock ? (
           <p className="w-fit rounded bg-primary-pink px-2 py-1 text-primary-red mb-3">
             In Stock
           </p>
@@ -95,7 +100,7 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
           </p>
         )}
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold text-primary-black lg:text-2xl xl:text-5xl">
+          <h1 className="break-words text-xl font-semibold text-primary-black lg:text-2xl xl:text-5xl">
             {productData?.name}
           </h1>
         </div>
@@ -106,7 +111,7 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
             className="w-28"
           ></Rating>
           <p className="text-primary-slate">
-            <span>{reviewLength}</span> Reviews
+            <span>{reviewLength ?? 0}</span> Reviews
           </p>
         </Link>
         {/* price and discount*/}
@@ -121,13 +126,13 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
               </s>
             </p>
 
-            <p className="rou rounded-full bg-primary-pink px-2 py-1 text-primary-red">
+            <p className="rounded-full bg-primary-pink px-2 py-1 text-primary-red">
               {productData?.discount}% Off
             </p>
           </div>
         )}
 
-        {productData?.discount == 0 && (
+        {!(productData?.discount > 0) && (
           <div className="mb-6 mt-2 flex items-center gap-x-3">
             <span className="ml-2 text-xl font-medium text-primary-color">
               ${productData?.price}
@@ -154,13 +159,16 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
               <Button
                 onClick={handleDecrementQuantity}
                 className={`flex md:size-10 size-8 items-center justify-center rounded-full bg-light-gray/40 text-xl text-black shadow-lg duration-500 hover:bg-primary-black/80 hover:text-primary-white`}
-                disabled={quantity === 0}
+                disabled={quantity <= 1}
+                aria-label="Decrease quantity"
               >
                 -
               </Button>
               <p>{quantity}</p>
               <Button
                 onClick={handleIncrementQuantity}
+                aria-label="Increase quantity"
+                disabled={isOutOfStock}
                 className={`flex md:size-10 size-8 items-center justify-center rounded-full bg-light-gray/40 text-lg text-black shadow-lg duration-500 hover:bg-primary-black/80 hover:text-primary-white`}
               >
                 +
@@ -169,34 +177,33 @@ const MenuDetails = ({ reviewLength }: { reviewLength: number }) => {
 
             {/* checkout btn */}
             <Button
-              disabled={productData?.quantity == 0}
+              disabled={isOutOfStock}
               onClick={handleBuyNow}
-              className={`w-full rounded-full bg-primary-color ${
-                productData?.quantity == 0 ? "cursor-not-allowed" : ""
-              }`}
+              className="w-full rounded-full bg-primary-color disabled:cursor-not-allowed"
             >
               Buy Now <ShoppingBag className="ml-2" size={20} />
             </Button>
 
-            <div
+            <button
+              type="button"
               onClick={handleAddToCart}
-              className=" bg-primary-slate/80 hover:bg-primary-black/80 rounded-full md:p-3 p-2 cursor-pointer group duration-300 ease-in z-10 shadow-xl"
+              disabled={isOutOfStock || isAddingToCart}
+              aria-label="Add to cart"
+              title="Add to cart"
+              className="group z-10 shrink-0 rounded-full bg-primary-slate/80 p-2 shadow-xl duration-300 ease-in hover:bg-primary-black/80 disabled:cursor-not-allowed disabled:opacity-40 md:p-3"
             >
               {isAddingToCart ? (
                 <Loader
-                  className="text-white group-hover:scale-110 duration-1000 animate-spin"
+                  className="animate-spin text-white duration-1000 group-hover:scale-110"
                   size={20}
                 />
               ) : (
                 <ShoppingCart
-                  className={`text-white group-hover:scale-110 duration-300 ease-in ${
-                    productData?.quantity == 0 &&
-                    "opacity-40 cursor-not-allowed"
-                  }`}
+                  className="text-white duration-300 ease-in group-hover:scale-110"
                   size={20}
                 />
               )}
-            </div>
+            </button>
           </div>
         </div>
       </div>

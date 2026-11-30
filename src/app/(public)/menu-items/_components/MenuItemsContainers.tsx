@@ -11,15 +11,19 @@ import { useGetSingleStoresQuery } from "@/redux/apis/storeApi";
 import { TProduct } from "@/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Pagination } from "react-pagination-bar";
+import useMounted from "@/hooks/useMounted";
 
 const MenuItemsContainers = () => {
   const router = useRouter();
+  const mounted = useMounted();
   const pagePostsLimit = 16;
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get("page")) || 1;
   const category = searchParams.get("category");
   const store = searchParams.get("store");
+  const searchTerm = searchParams.get("searchTerm");
   const productParams = {
+    searchTerm: searchTerm || undefined,
     limit: pagePostsLimit,
     page: currentPage,
     category: category || undefined,
@@ -28,42 +32,42 @@ const MenuItemsContainers = () => {
 
   const { data, isLoading } = useGetProductsQuery(productParams);
   const { data: storeData, isLoading: isStoreCategoryLoading } =
-    useGetSingleStoresQuery(store);
+    useGetSingleStoresQuery(store, { skip: !store });
 
   const { data: categoryData, isLoading: isCategoryLoading } =
-    useGetCategoriesQuery("");
+    useGetCategoriesQuery(undefined);
 
   const categories = categoryData?.data;
 
   const products = data?.data?.data;
 
   const onPageChange = (page: number) => {
-    if (category && store) {
-      router.push(
-        `/menu-items?page=${page}&category=${category}&store=${store}`
-      );
-    } else if (store) {
-      router.push(`/menu-items?page=${page}&store=${store}`);
-    } else if (category) {
-      router.push(`/menu-items?page=${page}&category=${category}`);
-    } else {
-      router.push(`/menu-items?page=${page}`);
-    }
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    if (category) params.set("category", category);
+    if (store) params.set("store", store);
+    if (searchTerm) params.set("searchTerm", searchTerm);
+    router.push(`/menu-items?${params.toString()}`);
   };
 
   return (
     <div>
-      {isCategoryLoading || isStoreCategoryLoading ? (
+      {searchTerm && (
+        <h1 className="mb-2 text-xl font-semibold text-primary-black md:text-2xl">
+          Results for &quot;{searchTerm}&quot;
+        </h1>
+      )}
+      {!mounted || isCategoryLoading || isStoreCategoryLoading ? (
         <CategorySkeleton />
       ) : (
         <MenuCategories
-          data={storeData?.data?.categories || categories}
+          data={storeData?.data?.categories || categories || []}
         ></MenuCategories>
       )}
 
       {/* _____________________ All Restaurants  _____________________ */}
 
-      {isLoading ? (
+      {!mounted || isLoading ? (
         <div className="md:mt-14 mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 ">
           {new Array(16).fill(0)?.map((product, id) => (
             <div key={id}>

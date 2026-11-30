@@ -6,7 +6,7 @@ export default function template({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-primary-white py-10">
       <Container className="items-start gap-x-8 xl:flex">
         <DashboardSidebar />
-        <div className="flex-grow">{children}</div>
+        <div className="min-w-0 flex-grow">{children}</div>
       </Container>
     </div>
   );

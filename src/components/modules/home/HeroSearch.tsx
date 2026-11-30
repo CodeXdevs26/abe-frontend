@@ -7,87 +7,91 @@ import getCoordinates from "@/utils/getCoordinates";
 import { ChevronDown, MapPin, MoveUpRight, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+
+const buildUrl = (search: string, coords: string | null) => {
+  const params = new URLSearchParams();
+  if (search.trim()) params.set("search", search.trim());
+  if (coords) params.set("coords", coords);
+  const query = params.toString();
+  return `/all-restaurants${query ? `?${query}` : ""}`;
+};
 
 const HeroSearch = ({ className }: { className?: string }) => {
   const [isLocationSetOpen, setIsLocationSetOpen] = useState(false);
-  const [searchText, setSearchText] = useState("");
   const searchParams = useSearchParams();
   const pathName = usePathname();
   const router = useRouter();
-  const debouncedValue = useDebounced(searchText, 500);
+  const urlSearch = searchParams.get("search") || "";
   const coords = searchParams.get("coords");
-  const { handleSubmit } = useForm();
+  const [searchText, setSearchText] = useState(urlSearch);
+  const debouncedValue = useDebounced(searchText, 500);
+  const isRestaurantsPage = pathName === "/all-restaurants";
 
   useEffect(() => {
-    setSearchText(searchParams.get("search") || "");
-  }, [searchParams]);
+    setSearchText(urlSearch);
+  }, [urlSearch]);
 
+  // live search while browsing the restaurants list
   useEffect(() => {
-    if (coords) {
-      router.push(`/all-restaurants?coords=${coords}`);
-    } else if (pathName === "/all-restaurants" && debouncedValue) {
-      router.push(`/all-restaurants?search=${debouncedValue}`);
-    } else if (
-      !debouncedValue &&
-      pathName === "/all-restaurants" &&
-      !searchParams.get("ref")
-    ) {
-      router.push(`/all-restaurants?search=${debouncedValue}`);
+    if (isRestaurantsPage && debouncedValue.trim() !== urlSearch) {
+      router.replace(buildUrl(debouncedValue, coords));
     }
-  }, [debouncedValue, coords]);
+  }, [debouncedValue]);
 
-  const onInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchText(e.target.value);
-  };
-
-  const onSearch = () => {
-    if (pathName == "/") {
-      router.push(`/all-restaurants?search=${searchText}&ref=home`);
-    } else {
-      router.push(`/all-restaurants?search=${searchText}`);
-    }
+  const onSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    router.push(buildUrl(searchText, coords));
   };
 
   const handleGetCoordinates = async () => {
-    const coordinates = await getCoordinates();
-    console.log("coordinates", coordinates);
-    setIsLocationSetOpen(!isLocationSetOpen);
-    router.push(`/all-restaurants?search=${searchText}&coords=${coordinates}`);
+    try {
+      const coordinates = await getCoordinates();
+      setIsLocationSetOpen(false);
+      router.push(buildUrl(searchText, String(coordinates)));
+    } catch {
+      toast.error("Could not get your location. Please allow location access.");
+    }
   };
+
   return (
     <div
-      className={`flex xl:w-3/4 border-2 p-1 rounded-full border-primary-black/80 lg:pr-3 relative ${className}`}
+      className={cn(
+        "relative flex w-full rounded-full border-2 border-primary-black/80 p-1 lg:pr-3 xl:w-3/4",
+        className
+      )}
     >
       <Button
+        type="button"
         onClick={() => setIsLocationSetOpen(!isLocationSetOpen)}
-        className="rounded-l-full rounded-r-xl bg-primary-green py-6 lg:text-lg hover:bg-primary-black/70"
+        className="shrink-0 rounded-l-full rounded-r-xl bg-primary-green px-3 py-6 hover:bg-primary-black/70 md:px-4 lg:text-lg"
       >
-        <MapPin size={22} className="hidden md:block"></MapPin>Location{" "}
+        <MapPin size={22} className="hidden md:block"></MapPin>
+        <span className="hidden sm:inline">Location</span>
         <ChevronDown></ChevronDown>
       </Button>
-      <form
-        onSubmit={handleSubmit(onSearch)}
-        className="flex justify-between w-full"
-      >
+      <form onSubmit={onSearch} className="flex min-w-0 flex-1 justify-between">
         <Input
           placeholder="Search by name"
-          defaultValue={searchText}
-          onChange={onInputChange}
-          className="py-6 focus-visible:ring-0 border-none focus-visible:ring-offset-0 bg-transparent shadow-none"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          aria-label="Search restaurants by name"
+          className="min-w-0 border-none bg-transparent py-6 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
         ></Input>
         <Button
-          onClick={onSearch}
-          className="rounded-l-xl rounded-r-full bg-primary-green py-6 text-lg hover:bg-primary-black/70 rounded-full"
+          type="submit"
+          aria-label="Search"
+          className="shrink-0 rounded-full bg-primary-green py-6 text-lg hover:bg-primary-black/70"
         >
           <Search></Search>
         </Button>
       </form>
       <Button
+        type="button"
         onClick={handleGetCoordinates}
         className={cn(
-          "bg-primary-green py-6 hover:bg-primary-black/70 absolute top-14 left-5 opacity-0 invisible duration-1000 ease-in",
-          isLocationSetOpen && "opacity-100 visible"
+          "invisible absolute left-5 top-14 z-10 bg-primary-green py-6 opacity-0 duration-300 ease-in hover:bg-primary-black/70",
+          isLocationSetOpen && "visible opacity-100"
         )}
       >
         Set Nearby Location <MoveUpRight size={28} className="ml-0" />

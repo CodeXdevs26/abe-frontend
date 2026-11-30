@@ -6,83 +6,33 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import google from "@/assets/icons/google.png";
-import Image from "next/image";
 import Link from "next/link";
 import MovementElement from "@/components/animation/MovementElement";
-import {
-  useGoogleLoginMutation,
-  useSignInMutation,
-} from "@/redux/apis/authApi";
+import { useSignInMutation } from "@/redux/apis/authApi";
 import handleMutation from "@/utils/handleMutation";
 import { TJwtPayload, TResponse } from "@/types";
 import { useRouter } from "next/navigation";
-import { useSession, signIn } from "next-auth/react";
 import { useAppDispatch } from "@/redux/hooks/hooks";
 import { setUser } from "@/redux/slices/auth/authSlice";
 import getUserByToken from "@/utils/getUserByToken";
 import getSafeRedirectPath from "@/utils/getSafeRedirectPath";
+import { setRefreshToken } from "@/utils/authCookies";
 import { toast } from "sonner";
 
-// Define form data types
 interface FormData {
   email: string;
   password: string;
-  is_remember: boolean;
 }
 
 const SignInForm = () => {
   const [showPassword, setShowPassword] = useState(false);
-  const [pathname, setPathname] = useState("");
-  const redirectUrl = getSafeRedirectPath(
-    pathname.includes("redirect=") ? pathname.split("redirect=")[1] : null,
-    "/user/profile",
-  );
-  const { data: session } = useSession();
-  const [googleLogin] = useGoogleLoginMutation();
   const dispatch = useAppDispatch();
-  const [remember, setRemember] = useState(false);
-
-  useEffect(() => {
-    // This code will only run on the client-side
-    if (typeof window !== "undefined") {
-      const currentPathname = window.location.href;
-      setPathname(currentPathname);
-    }
-  }, []);
-
-  // on login success
-  const onLoginSuccess = (
-    res: TResponse<{ accessToken: string; refreshToken: string }>,
-  ) => {
-    const accessToken = res.data?.accessToken;
-    const user = getUserByToken(accessToken!) as TJwtPayload;
-
-    if (user.role !== "user") {
-      toast.error("Only user can login!");
-    } else {
-      dispatch(setUser({ token: accessToken, user }));
-      router.push(redirectUrl.includes("cart") ? `/cart` : redirectUrl);
-    }
-  };
-
-  useEffect(() => {
-    if (session) {
-      const loginData = {
-        name: session.user?.name,
-        email: session.user?.email,
-        image: session.user?.image,
-      };
-      handleMutation(loginData, googleLogin, "Signing in...", onLoginSuccess);
-    }
-  }, [session]);
-
+  const router = useRouter();
   const [login, { isLoading }] = useSignInMutation();
   const {
     register,
@@ -90,39 +40,53 @@ const SignInForm = () => {
     formState: { errors },
   } = useForm<FormData>();
 
-  const router = useRouter();
+  const onLoginSuccess = (
+    res: TResponse<{ accessToken: string; refreshToken: string }>
+  ) => {
+    const accessToken = res.data?.accessToken;
+    if (!accessToken) return;
+    const user = getUserByToken(accessToken) as TJwtPayload;
+
+    if (user.role !== "user") {
+      toast.error("Only user can login!");
+      return;
+    }
+
+    dispatch(setUser({ token: accessToken, user }));
+    if (res.data?.refreshToken) setRefreshToken(res.data.refreshToken);
+
+    const redirect = new URLSearchParams(window.location.search).get(
+      "redirect"
+    );
+    router.push(getSafeRedirectPath(redirect, "/user/profile"));
+  };
 
   const onSubmit = async (data: FormData) => {
-    data.is_remember = remember;
     handleMutation(data, login, "Logging in...", onLoginSuccess);
   };
 
-  const handleRemember = (checked: boolean) => {
-    setRemember(checked);
-  };
   return (
-    <MovementElement duration={0.8}>
-      <Card className="xl:w-[650px] md:w-[500px] shadow-md hover:shadow-xl">
+    <MovementElement duration={0.8} className="w-full max-w-[650px]">
+      <Card className="w-full shadow-md hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-center text-4xl font-semibold">
+          <CardTitle className="text-center text-3xl font-semibold md:text-4xl">
             Sign In
           </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)}>
             <div className="grid w-full items-center gap-4">
-              {/* Input email */}
               <div className="flex flex-col space-y-1.5">
                 <Input
                   id="email"
-                  defaultValue={"junayednoman05@gmail.com"}
                   placeholder="Email"
                   type="email"
+                  autoComplete="email"
                   {...register("email", {
                     required: "Email is required",
                     pattern: {
                       value:
-                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
+                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
                       message: "Please enter a valid email address",
                     },
                   })}
@@ -132,22 +96,22 @@ const SignInForm = () => {
                 )}
               </div>
 
-              {/* Input password with eye icon to toggle visibility */}
               <div>
                 <div className="relative flex flex-col space-y-1.5">
                   <Input
-                    defaultValue={"Junayednoman@"}
                     id="password"
-                    placeholder={"Password"}
+                    placeholder="Password"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    className="pr-11"
                     {...register("password", {
                       required: "Password is required",
                     })}
                   />
-
-                  {/* Eye icon to toggle password visibility */}
-                  <div
-                    className="absolute right-3 top-1/3 -translate-y-1/2 transform cursor-pointer"
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
                     onClick={() => setShowPassword(!showPassword)}
                   >
                     {showPassword ? (
@@ -155,33 +119,21 @@ const SignInForm = () => {
                     ) : (
                       <EyeOff color="#424040" />
                     )}
-                  </div>
+                  </button>
                 </div>
                 {errors.password && (
-                  <p className="text-sm text-red-500 mt-2">
+                  <p className="mt-2 text-sm text-red-500">
                     {errors.password.message}
                   </p>
                 )}
               </div>
 
-              {/* Remember me and forget password section */}
-              <div className="flex flex-col justify-between gap-y-3 md:flex-row">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    // checked={remember}
-                    onCheckedChange={handleRemember}
-                    id="terms"
-                  />
-                  <label htmlFor="terms" className="text-secondary-gray">
-                    Remember me
-                  </label>
-                </div>
-                <Link href="/forget-password">
-                  <p className="text-secondary-gray">Forgot Password</p>
+              <div className="flex justify-end">
+                <Link href="/forget-password" className="text-secondary-gray">
+                  Forgot Password
                 </Link>
               </div>
 
-              {/* Login button */}
               <Button
                 disabled={isLoading}
                 type="submit"
@@ -191,22 +143,9 @@ const SignInForm = () => {
               </Button>
             </div>
           </form>
-          {/* google sign in 
-         {/* <div onClick={() => signIn("google")} className="relative mt-3">
-            <Button className="w-full rounded-full" variant="outline">
-              Continue with Google
-            </Button>
-            <Image
-              src={google}
-              alt="google"
-              className="absolute left-2 top-1"
-            />
-          </div>
-          */}
         </CardContent>
 
-        {/* Footer with link to register */}
-        <CardFooter className="flex justify-center gap-1">
+        <CardFooter className="flex flex-wrap justify-center gap-1">
           <p className="text-secondary-gray">Don&apos;t have an account</p>
           <Link href={"/sign-up"}>
             <span className="text-lg font-medium">Register</span>

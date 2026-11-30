@@ -6,25 +6,19 @@ import {
 } from "@/components/ui/carousel";
 
 import Autoplay from "embla-carousel-autoplay";
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 const MenuCategories = ({ data }: { data: any[] }) => {
   const searchParams = useSearchParams();
   const params = useParams();
   const store = searchParams?.get("store") || params?.restaurant;
 
-  console.log("store", searchParams?.get("store"), params?.restaurant);
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    if (store) {
-      setUrl(`/menu-items?store=${store}&category=`);
-    } else {
-      setUrl(`/menu-items?category=`);
-    }
-  }, [searchParams]);
+  const activeCategory = searchParams?.get("category");
+  const url = store
+    ? `/menu-items?store=${store}&category=`
+    : `/menu-items?category=`;
   return (
     <Carousel
       opts={{
@@ -49,19 +43,25 @@ const MenuCategories = ({ data }: { data: any[] }) => {
           >
             <Link href={`${url}${category?._id}`}>
               <div
-                className="flex-center flex-col cursor-pointer rounded-xl hover:shadow-2xl hover:bg-gray-200 duration-300 ease-in bg-[#e3f1ea] space-y-1 p-4"
+                className={`flex-center flex-col cursor-pointer rounded-xl hover:shadow-2xl hover:bg-gray-200 duration-300 ease-in space-y-1 p-4 ${
+                  activeCategory === category._id
+                    ? "bg-primary-green/30"
+                    : "bg-[#e3f1ea]"
+                }`}
                 style={{
                   boxShadow: "0px 3.553px 14.214px 0px rgba(0, 0, 0, 0.08)",
                 }}
               >
                 <Image
                   src={category.icon}
-                  alt="menu_category"
+                  alt={category.name || "category"}
                   width={1200}
                   height={1200}
                   className="w-11"
                 ></Image>
-                <p>{category.name}</p>
+                <p className="max-w-full truncate text-center text-sm md:text-base">
+                  {category.name}
+                </p>
               </div>
             </Link>
           </CarouselItem>

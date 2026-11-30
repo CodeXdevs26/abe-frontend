@@ -27,14 +27,12 @@ interface FormInputs {
 const AccountSettings = () => {
   const [fileName, setFileName] = useState<File | null>(null);
   const { data: profileData, isLoading: isProfileLoading } = useGetMeQuery("");
-  const [imageUrl, setImageUrl] = useState<string | null>(
-    profileData?.data?.image
-  );
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isProfileLoading && profileData?.data?.image)
       setImageUrl(profileData?.data?.image);
-  }, [isProfileLoading]);
+  }, [isProfileLoading, profileData?.data?.image]);
 
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
   const profile = profileData?.data;
@@ -79,10 +77,10 @@ const AccountSettings = () => {
       {/* user personal information */}
 
       <div className="dashboard-card">
-        <h1 className="px-7 py-5 text-2xl font-medium">Account Settings</h1>
+        <h1 className="px-4 py-5 text-2xl md:px-7 font-medium">Account Settings</h1>
         <hr />
         {/* user information */}
-        <div id="profile" className="px-7 py-5">
+        <div id="profile" className="px-4 py-5 md:px-7">
           <form onSubmit={handleSubmit(onSubmit)}>
             <div className="flex flex-col-reverse gap-5 lg:flex-row">
               <div className="flex-1">
@@ -90,7 +88,7 @@ const AccountSettings = () => {
                 <div className="mb-2 space-y-1">
                   <Label>Name</Label>
                   <Input
-                    {...register("name")}
+                    {...register("name", { required: "Name is required" })}
                     defaultValue={profile?.name}
                     placeholder={"Enter your name"}
                   />
@@ -113,12 +111,12 @@ const AccountSettings = () => {
                   <Controller
                     // @ts-ignore
                     name="contact"
-                    // rules={{ required: "Phone number is required" }}
+                    defaultValue={profile?.contact || ""}
                     control={control}
                     render={({ field }) => (
                       <PhoneInput
                         // @ts-ignore
-                        value={profile?.contact || field.value}
+                        value={field.value}
                         onChange={field.onChange}
                         international
                         defaultCountry="US"
@@ -156,15 +154,17 @@ const AccountSettings = () => {
 
                   {/* cancel button */}
                   {fileName && imageUrl && (
-                    <div
-                      className="absolute right-4 top-2 cursor-pointer rounded-md bg-primary-pink opacity-0 duration-1000 group-hover:opacity-100"
+                    <button
+                      type="button"
+                      aria-label="Remove selected image"
+                      className="absolute right-4 top-2 rounded-md bg-primary-pink duration-300 md:opacity-0 md:group-hover:opacity-100"
                       onClick={() => {
                         setFileName(null);
-                        setImageUrl(null);
+                        setImageUrl(profile?.image || null);
                       }}
                     >
                       <X color="red" />
-                    </div>
+                    </button>
                   )}
                 </div>
 

@@ -12,7 +12,6 @@ import {
 import { RotateCcw } from "lucide-react";
 import MovementElement from "@/components/animation/MovementElement";
 import handleMutation from "@/utils/handleMutation";
-import { TResponse } from "@/types";
 import { useSendOtpMutation, useVerifyOtpMutation } from "@/redux/apis/authApi";
 
 interface FormData {
@@ -24,7 +23,9 @@ const VerifyOtpForm = () => {
   const verify_account = useSearchParams().get("verify_account");
   const set_pass = useSearchParams().get("set_pass");
   const redirectUrl = `${
-    set_pass ? `/set-new-password?email=${email}` : "/sign-in"
+    set_pass
+      ? `/set-new-password?email=${encodeURIComponent(email || "")}`
+      : "/sign-in"
   }`;
 
   const [otp, setOtp] = useState<string>("");
@@ -33,7 +34,7 @@ const VerifyOtpForm = () => {
   const [verifyOtp] = useVerifyOtpMutation();
   const [sendOtp] = useSendOtpMutation();
 
-  const onVerifySuccess = (res: TResponse<any>) => {
+  const onVerifySuccess = () => {
     router.push(redirectUrl);
   };
 
@@ -51,10 +52,10 @@ const VerifyOtpForm = () => {
   };
 
   return (
-    <MovementElement duration={0.8}>
-      <Card className="xl:w-[650px] md:w-[500px] shadow-md hover:shadow-xl">
+    <MovementElement duration={0.8} className="w-full max-w-[650px]">
+      <Card className="w-full shadow-md hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-center text-4xl font-semibold">
+          <CardTitle className="text-center text-3xl font-semibold md:text-4xl">
             Verify OTP
           </CardTitle>
         </CardHeader>
@@ -78,13 +79,14 @@ const VerifyOtpForm = () => {
                 </InputOTPGroup>
               </InputOTP>
             </div>
-            <span
-              className="flex cursor-pointer items-center justify-end gap-x-1 group hover:text-primary-green duration-500 mt-1"
+            <button
+              type="button"
+              className="ml-auto mt-1 flex cursor-pointer items-center justify-end gap-x-1 group hover:text-primary-green duration-500"
               onClick={handleResendOtp}
             >
               <RotateCcw size={16} className="group-hover:animate-spin" />{" "}
               Resend OTP
-            </span>
+            </button>
             <Button
               disabled={otp.length < 6}
               className="w-full bg-primary-color mt-3 hover:bg-primary-black/70"
