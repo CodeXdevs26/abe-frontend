@@ -11,16 +11,18 @@ import {
   Settings,
   ShoppingCart,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAppDispatch } from "@/redux/hooks/hooks";
 import { logOut } from "@/redux/slices/auth/authSlice";
 
 export default function DashboardSidebar() {
   const pathname = usePathname();
-  const path = pathname?.split("/")[2];
+  const isLinkActive = (href: string) =>
+    pathname === href || (href !== "/cart" && pathname?.startsWith(`${href}/`));
   const [isSidebarVisible, setIsSidebarVisible] = useState(false);
   const dispatch = useAppDispatch();
+  const router = useRouter();
 
   const SIDEBAR_LINKS = [
     {
@@ -76,6 +78,7 @@ export default function DashboardSidebar() {
 
   const handleLogout = () => {
     dispatch(logOut());
+    router.push("/sign-in");
   };
 
   return (
@@ -83,7 +86,10 @@ export default function DashboardSidebar() {
       {/* Menu Toggle Button for mobile/tablet devices */}
       <div className="p-4 xl:hidden">
         <button
+          type="button"
           onClick={toggleSidebar}
+          aria-label={isSidebarVisible ? "Close navigation" : "Open navigation"}
+          aria-expanded={isSidebarVisible}
           className="text-gray-500 hover:text-gray-700"
         >
           {isSidebarVisible ? <X size={28} /> : <Menu size={28} />}{" "}
@@ -91,13 +97,20 @@ export default function DashboardSidebar() {
         </button>
       </div>
 
+      {isSidebarVisible && (
+        <div
+          className="fixed inset-0 z-20 bg-black/30 xl:hidden"
+          aria-hidden="true"
+        />
+      )}
+
       {/* Sidebar */}
       <div
         id="dashboardSidebar"
         className={`fixed inset-y-0 left-0 z-30 xl:z-10 w-64 transform bg-white shadow-lg transition-transform duration-300 ease-in-out xl:relative xl:transform-none xl:shadow-none ${
           isSidebarVisible
             ? "translate-x-0"
-            : "-translate-x-full xl:translate-x-0"
+            : "invisible -translate-x-full xl:visible xl:translate-x-0"
         }`}
       >
         <div className="dashboard-card bg-white py-5">
@@ -109,10 +122,8 @@ export default function DashboardSidebar() {
                 href={link.href}
                 key={link.key}
                 className={cn(
-                  "flex items-center gap-x-3 px-5 py-4 text-lg text-gray-scale-600 transition-all duration-300 ease-in-out",
-                  pathname === link.href &&
-                    "border-l-4 border-l-[#EA5326] bg-[#FDEEE9] text-black",
-                  link.href.includes(path) &&
+                  "flex items-center gap-x-3 px-5 py-4 text-lg text-gray-600 transition-all duration-300 ease-in-out",
+                  isLinkActive(link.href) &&
                     "border-l-4 border-l-[#EA5326] bg-[#FDEEE9] text-black"
                 )}
               >
@@ -124,7 +135,7 @@ export default function DashboardSidebar() {
             <button
               onClick={handleLogout}
               type="button"
-              className="flex items-center gap-x-3 px-5 py-4 text-lg text-gray-scale-600"
+              className="flex w-full items-center gap-x-3 px-5 py-4 text-lg text-gray-600"
             >
               <LogOut size={25} />
               <span>Logout</span>

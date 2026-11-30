@@ -37,10 +37,10 @@ const Hero = () => {
           </motion.h1>
           <motion.p
             variants={childrenVariants}
-            className="max-w-md text-xl text-primary-black ml-0"
+            className="ml-0 max-w-md text-base text-primary-black md:text-xl"
           >
-            Enable diners to customize their booking by requesting a specific
-            table location or view.
+            Discover restaurants near you and get your favourite meals
+            delivered, ready for pickup or served at the table.
           </motion.p>
           <motion.div variants={childrenVariants}>
             <Suspense fallback={null}><HeroSearch></HeroSearch></Suspense>

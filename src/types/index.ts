@@ -64,7 +64,7 @@ export type TMenuImage = {
 export type TJwtPayload = {
   email: string;
   role: "user" | "rider" | "admin" | "broker" | "vendor";
-  _id: string;
+  id?: string;
   iat: number;
   exp: number;
 }
@@ -102,6 +102,9 @@ export interface TSingleOrder {
   _id: string
   order_id: string
   payment_method: string
+  fulfillment_type?: "delivery" | "pickup" | "dine_in"
+  subtotal?: number
+  shipping_fee?: number
   total: number
   status: string
   payment_status: string
@@ -115,6 +118,7 @@ export interface TOrderProductItem {
   product: TProduct
   store: string
   quantity: number
+  amount?: number
   discount: number
   _id: string
 }

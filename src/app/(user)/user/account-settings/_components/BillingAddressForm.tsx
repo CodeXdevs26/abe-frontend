@@ -12,17 +12,16 @@ import handleMutation from "@/utils/handleMutation";
 import { SubmitHandler, useForm } from "react-hook-form";
 
 interface FormInputs {
+  name: string;
+  company_name?: string;
+  email?: string;
+  phone?: string;
   street_address?: string;
-  house?: string;
+  house_no?: string;
+  zip_code?: string;
   country?: string;
   state?: string;
   city?: string;
-  first_name?: string;
-  last_name?: string;
-  company_name?: string;
-  phone?: string;
-  email?: string;
-  name?: string;
 }
 
 const BillingAddressForm = () => {
@@ -42,64 +41,43 @@ const BillingAddressForm = () => {
     return <Spinner className="py-32" size="100px" />;
   }
 
-  const onSubmit: SubmitHandler<FormInputs> = async (data) => {
-    const { first_name, last_name, ...bodyData } = data;
-    bodyData.name = data.first_name + " " + data.last_name;
-    if(bodyData.city === "No city found") bodyData.city = "";
+  const onSubmit: SubmitHandler<FormInputs> = async (formData) => {
+    const { email, phone, ...rest } = formData;
+    const body = {
+      ...rest,
+      ...(email ? { email } : {}),
+      ...(phone ? { phone } : {}),
+    };
 
-    handleMutation(
-      bodyData,
-      updateBillingAddress,
-      "Billing address updating..."
-    );
+    handleMutation(body, updateBillingAddress, "Billing address updating...");
   };
 
   return (
     <div className="dashboard-card" id="address">
-      <h1 className="px-7 py-5 text-2xl font-medium">Billing Address</h1>
+      <h1 className="px-4 py-5 text-2xl font-medium md:px-7">
+        Billing Address
+      </h1>
       <hr />
-      <div className="px-7 py-5">
+      <div className="px-4 py-5 md:px-7">
         <form onSubmit={handleSubmit(onSubmit)}>
           <div className="grid w-full items-center gap-4">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="flex flex-col space-y-1.5">
                 <Label
-                  htmlFor="first_name"
+                  htmlFor="name"
                   className="mb-1 block font-semibold text-primary-black"
                 >
-                  First Name
+                  Full Name
                 </Label>
                 <Input
-                  defaultValue={existingBilling?.name?.split(" ")[0]}
-                  id="first_name"
-                  placeholder="First Name"
+                  defaultValue={existingBilling?.name}
+                  id="name"
+                  placeholder="Full Name"
                   type="text"
-                  {...register("first_name")}
+                  {...register("name", { required: "Name is required" })}
                 />
-                {errors.first_name && (
-                  <p className="text-sm text-red-500">
-                    {errors.first_name.message}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-col space-y-1.5">
-                <Label
-                  htmlFor="last_name"
-                  className="mb-1 block font-semibold text-primary-black"
-                >
-                  Last Name
-                </Label>
-                <Input
-                  defaultValue={existingBilling?.name?.split(" ")[1]}
-                  id="last_name"
-                  placeholder="Last Name"
-                  type="text"
-                  {...register("last_name")}
-                />
-                {errors.last_name && (
-                  <p className="text-sm text-red-500">
-                    {errors.last_name.message}
-                  </p>
+                {errors.name && (
+                  <p className="text-sm text-red-500">{errors.name.message}</p>
                 )}
               </div>
               <div className="flex flex-col space-y-1.5">
@@ -107,23 +85,18 @@ const BillingAddressForm = () => {
                   htmlFor="company_name"
                   className="mb-1 block font-semibold text-primary-black"
                 >
-                  Company Name(Optional)
+                  Company Name (Optional)
                 </Label>
                 <Input
-                  defaultValue={existingBilling?.company_name}
+                  defaultValue={existingBilling?.company_name ?? ""}
                   id="company_name"
                   placeholder="Company Name"
                   type="text"
                   {...register("company_name")}
                 />
-                {errors.company_name && (
-                  <p className="text-sm text-red-500">
-                    {errors.company_name.message}
-                  </p>
-                )}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="flex flex-col space-y-1.5">
                 <Label
                   htmlFor="email"
@@ -134,9 +107,14 @@ const BillingAddressForm = () => {
                 <Input
                   defaultValue={existingBilling?.email}
                   id="email"
-                  placeholder="email"
-                  type="text"
-                  {...register("email")}
+                  placeholder="Email"
+                  type="email"
+                  {...register("email", {
+                    pattern: {
+                      value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+                      message: "Please enter a valid email address",
+                    },
+                  })}
                 />
                 {errors.email && (
                   <p className="text-sm text-red-500">{errors.email.message}</p>
@@ -152,21 +130,14 @@ const BillingAddressForm = () => {
                 <Input
                   defaultValue={existingBilling?.phone}
                   id="phone"
-                  placeholder="phone"
-                  type="text"
+                  placeholder="Phone"
+                  type="tel"
                   {...register("phone")}
                 />
-                {errors.phone && (
-                  <p className="text-sm text-red-500">{errors.phone.message}</p>
-                )}
               </div>
             </div>
-            {/* address */}
             <div className="relative grid w-full items-center gap-1.5">
-              <Label
-                htmlFor="address"
-                className="mb-1 block font-semibold text-primary-black"
-              >
+              <Label className="mb-1 block font-semibold text-primary-black">
                 Address
               </Label>
 
@@ -177,7 +148,7 @@ const BillingAddressForm = () => {
                   state: existingBilling?.state,
                   city: existingBilling?.city,
                   street_address: existingBilling?.street_address,
-                  house: existingBilling?.house_no,
+                  house_no: existingBilling?.house_no,
                   zip_code: existingBilling?.zip_code,
                 }}
                 register={register}
@@ -185,12 +156,11 @@ const BillingAddressForm = () => {
               />
             </div>
           </div>
-          {/* submit button */}
           <Button
             type="submit"
             disabled={isUpdating}
-            className={`mt-7 rounded-full bg-primary-color px-10  ${
-              isUpdating && "cursor-not-allowed opacity-40"
+            className={`mt-7 rounded-full bg-primary-color px-10 ${
+              isUpdating ? "cursor-not-allowed opacity-40" : ""
             }`}
           >
             {isUpdating ? "Saving..." : "Save Changes"}

@@ -4,7 +4,6 @@ import RestaurantCard from "@/components/shared/RestaurantCard";
 import RestaurantListSkeleton from "@/components/skeleton/RestuarantSkeleton";
 import { useGetStoresQuery } from "@/redux/apis/storeApi";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
 import { Pagination } from "react-pagination-bar";
 
 const AllRestaurantsContainer = () => {
@@ -14,7 +13,6 @@ const AllRestaurantsContainer = () => {
   const currentPage = Number(searchParams.get("page")) || 1;
   const pagePostsLimit = 16;
   const coords = searchParams.get("coords");
-  console.log("coords", coords);
   const storeParams = {
     limit: pagePostsLimit,
     page: currentPage,
@@ -22,20 +20,15 @@ const AllRestaurantsContainer = () => {
     coordinates: coords || undefined,
   };
 
-  const { data, isLoading, refetch } = useGetStoresQuery(storeParams);
+  const { data, isLoading } = useGetStoresQuery(storeParams);
   const stores = data?.data?.data;
 
-  useEffect(() => {
-    refetch();
-    console.log("refetch");
-  }, [coords]);
-
   const onPageChange = (page: number) => {
-    if (searchText) {
-      router.push(`/all-restaurants?page=${page}&search=${searchText}`);
-    } else {
-      router.push(`/all-restaurants?page=${page}`);
-    }
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    if (searchText) params.set("search", searchText);
+    if (coords) params.set("coords", coords);
+    router.push(`/all-restaurants?${params.toString()}`);
   };
 
   return (

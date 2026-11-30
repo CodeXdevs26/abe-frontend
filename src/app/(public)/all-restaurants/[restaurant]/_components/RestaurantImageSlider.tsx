@@ -31,8 +31,8 @@ export default function RestaurantImageSlider({
         ]}
       >
         <CarouselContent>
-          {images ? (
-            images?.map((image, index) => (
+          {images?.length ? (
+            images.map((image, index) => (
               <CarouselItem key={index}>
                 <Image
                   height={400}
@@ -45,7 +45,7 @@ export default function RestaurantImageSlider({
             ))
           ) : (
             <CarouselItem>
-              <div className="h-[400px] w-[800px] animate-pulse bg-gray-400/30"></div>
+              <div className="h-[200px] w-full animate-pulse bg-gray-400/30 md:h-[300px] lg:h-[400px]"></div>
             </CarouselItem>
           )}
         </CarouselContent>

@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSendOtpMutation } from "@/redux/apis/authApi";
-import { TResponse } from "@/types";
 import handleMutation from "@/utils/handleMutation";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -25,8 +24,8 @@ const ForgetPasswordFrom = () => {
 
   const email = watch("email");
 
-  const onSuccess = (res: TResponse<any>) => {
-    router.push(`/verify-otp?set_pass=true&email=${email}`);
+  const onSuccess = () => {
+    router.push(`/verify-otp?set_pass=true&email=${encodeURIComponent(email)}`);
   };
 
   const onSubmit = async (data: FormData) => {
@@ -34,10 +33,10 @@ const ForgetPasswordFrom = () => {
   };
 
   return (
-    <MovementElement duration={0.8}>
-      <Card className="xl:w-[650px] md:w-[500px] shadow-md hover:shadow-xl">
+    <MovementElement duration={0.8} className="w-full max-w-[650px]">
+      <Card className="w-full shadow-md hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-center text-4xl font-semibold">
+          <CardTitle className="text-center text-3xl font-semibold md:text-4xl">
             Forgot password
           </CardTitle>
         </CardHeader>
@@ -54,7 +53,7 @@ const ForgetPasswordFrom = () => {
                     required: "Email is required",
                     pattern: {
                       value:
-                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
+                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
                       message: "Please enter a valid email address",
                     },
                   })}

@@ -2,12 +2,6 @@
 import Image from "next/image";
 import { AlignJustify } from "lucide-react";
 import RestaurantImageSlider from "./RestaurantImageSlider";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@radix-ui/react-tooltip";
 import locationIcon from "@/assets/icons/single-restaurant/location-icon.png";
 import { Rating } from "@/components/ui/rating";
 import { TRestaurant } from "@/types";
@@ -15,25 +9,27 @@ import useGetAddressFromCoord from "@/hooks/useGetAddressFromCoord";
 import { useEffect, useState } from "react";
 
 const RestaurantDetails = ({ restaurant }: { restaurant: TRestaurant }) => {
-  const [location, setLocation] = useState("N\A");
+  const [location, setLocation] = useState("NA");
+  const [isExpanded, setIsExpanded] = useState(false);
   const { getAddress } = useGetAddressFromCoord();
   useEffect(() => {
     if (restaurant?.location && getAddress) {
       const getLocation = async () => {
         try {
-          const location = (await getAddress(
+          const address = await getAddress(
             restaurant.location.coordinates[1],
             restaurant.location.coordinates[0]
-          )) as string;
-          setLocation(location);
-        } catch (error) {
-          console.error(error);
+          );
+          if (address) setLocation(address);
+        } catch {
+          // keep the placeholder when the address cannot be resolved
         }
       };
 
       getLocation();
     }
   }, [restaurant, getAddress]);
+  const description = restaurant?.description || "";
   if (!restaurant) {
     return (
       <div className=" text-center text-lg text-gray-600 py-20">
@@ -60,8 +56,8 @@ const RestaurantDetails = ({ restaurant }: { restaurant: TRestaurant }) => {
           <div className="flex-1 space-y-3">
             {/* location */}
             <div className="flex items-center gap-x-2">
-              <Image src={locationIcon} alt="location marker icon" />
-              <span className="max-w-md text-base font-medium text-primary-black/85">
+              <Image src={locationIcon} alt="" className="shrink-0" />
+              <span className="max-w-md break-words text-base font-medium text-primary-black/85">
                 {location}
               </span>
             </div>
@@ -77,23 +73,16 @@ const RestaurantDetails = ({ restaurant }: { restaurant: TRestaurant }) => {
             <div className="flex gap-x-2">
               <AlignJustify size={28} color="#00B047" />
               <p className="max-w-xl text-primary-black/80">
-                {restaurant.description.slice(0, 150)}
-                {restaurant.description.length > 150 ? (
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger>
-                        <span className="text-primary-black cursor-pointer font-medium">
-                          ... Read more
-                        </span>
-                      </TooltipTrigger>
-
-                      <TooltipContent className="md:max-w-md max-w-sm bg-gray-200 overflow-auto p-4 rounded-lg max-h-[250px] text-primary-black">
-                        <p>{restaurant.description}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                ) : (
-                  ""
+                {isExpanded ? description : description.slice(0, 150)}
+                {description.length > 150 && !isExpanded && "... "}
+                {description.length > 150 && (
+                  <button
+                    type="button"
+                    className="cursor-pointer font-medium text-primary-black"
+                    onClick={() => setIsExpanded(!isExpanded)}
+                  >
+                    {isExpanded ? "Show less" : "Read more"}
+                  </button>
                 )}
               </p>
             </div>

@@ -1,17 +1,11 @@
 "use client";
 import Image from "next/image";
 import logo from "@/assets/image/logo.png";
-import { Input } from "../ui/input";
-import {
-  ChevronDown,
-  Search,
-  ShoppingCart,
-  TableOfContents,
-  User,
-} from "lucide-react";
+import { ChevronDown, ShoppingCart, TableOfContents, User } from "lucide-react";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -23,7 +17,6 @@ import {
   MenubarMenu,
   MenubarTrigger,
 } from "../ui/menubar";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,8 +26,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Container from "../ui/container";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import "./navbar.css";
-import PulseShadow from "../animation/PulseShadow";
 import { motion } from "framer-motion";
 import {
   childrenVariants,
@@ -43,24 +37,40 @@ import {
 import { useGetCategoriesQuery } from "@/redux/apis/productApi";
 import { selectUser } from "@/redux/slices/auth/authSlice";
 import { useAppSelector } from "@/redux/hooks/hooks";
+import useMounted from "@/hooks/useMounted";
 import { useGetCartsQuery } from "@/redux/apis/cartApi";
+import SearchForm from "./SearchForm";
+
+type TNavCategory = { name: string; _id: string };
 
 const Navbar = () => {
-  const user = useAppSelector(selectUser);
+  // The login state lives in the browser, so the first render must match the
+  // logged-out HTML the server sent; it is applied right after mounting.
+  const mounted = useMounted();
+  const storedUser = useAppSelector(selectUser);
+  const user = mounted ? storedUser : null;
+  const pathname = usePathname();
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const { data: cartData } = useGetCartsQuery("", { skip: !user });
 
-  const { data } = useGetCategoriesQuery({ fields: "name" });
-  const categories = data?.data;
+  const { data } = useGetCategoriesQuery(undefined);
+  const categories: TNavCategory[] | undefined = data?.data;
+  const cartCount: number = user ? cartData?.data?.result?.length || 0 : 0;
+
+  useEffect(() => {
+    setIsSheetOpen(false);
+  }, [pathname]);
+
   return (
     <>
       <Container>
-        <nav className="flex items-center justify-between gap-x-5 py-3 2xl:gap-x-16">
+        <div className="flex items-center justify-between gap-x-3 py-3 md:gap-x-5 2xl:gap-x-16">
           {/* logo image */}
-          <div>
+          <div className="shrink-0">
             <Link href={"/"}>
               <Image
                 src={logo}
-                alt="logo"
+                alt="Discount Me"
                 width={1200}
                 height={1200}
                 className="h-12 w-auto md:h-16 lg:h-auto"
@@ -70,32 +80,14 @@ const Navbar = () => {
 
           {/* nav link and search bar */}
           <div className="flex flex-1 items-center justify-center gap-10">
-            {/* search */}
-            <div className="relative hidden w-2/3 items-center lg:flex xl:w-1/2 max-w-md">
-              <Input
-                type="text"
-                placeholder={"Search...."}
-                className="w-full min-w-[250px] rounded-full pl-10"
-              />
-              <Search
-                className="absolute left-4 border-none font-light"
-                size={20}
-              />
-              <Button
-                type="submit"
-                className="absolute right-0 rounded-l-none rounded-r-full bg-primary-green hover:bg-primary-black/80"
-              >
-                Search
-              </Button>
-            </div>
+            <SearchForm className="hidden w-2/3 max-w-md lg:flex xl:w-1/2" />
 
-            {/* navLinks */}
-            <nav>
-              <ul className="hidden items-center gap-8 text-light-black xl:flex">
+            <nav aria-label="Main">
+              <ul className="hidden items-center gap-8 text-primary-black xl:flex">
                 <li>
                   <Menubar className="w-fit border-none bg-transparent shadow-none">
                     <MenubarMenu>
-                      <MenubarTrigger className="truncate text-light-black duration-500 btn-shine hover:text-white hover:p-0  cursor-pointer ">
+                      <MenubarTrigger className="btn-shine cursor-pointer truncate text-primary-black duration-500 hover:p-0 hover:text-white">
                         All Items
                         <ChevronDown className="ml-3" size={20} />
                       </MenubarTrigger>
@@ -119,26 +111,21 @@ const Navbar = () => {
                               </Link>
                               <hr />
                             </motion.li>
-                            {categories?.map(
-                              (
-                                category: { name: string; _id: string },
-                                idx: number
-                              ) => (
-                                <motion.li
-                                  variants={childrenVariants}
-                                  key={idx}
+                            {categories?.map((category) => (
+                              <motion.li
+                                variants={childrenVariants}
+                                key={category._id}
+                              >
+                                <Link
+                                  href={`/menu-items?category=${category._id}`}
                                 >
-                                  <Link
-                                    href={`/menu-items?category=${category?._id}`}
-                                  >
-                                    <MenubarItem className="max-w-[180px]">
-                                      {category?.name}
-                                    </MenubarItem>
-                                  </Link>
-                                  <hr />
-                                </motion.li>
-                              )
-                            )}
+                                  <MenubarItem className="max-w-[180px]">
+                                    {category.name}
+                                  </MenubarItem>
+                                </Link>
+                                <hr />
+                              </motion.li>
+                            ))}
                           </motion.ul>
                         </motion.div>
                       </MenubarContent>
@@ -146,157 +133,127 @@ const Navbar = () => {
                   </Menubar>
                 </li>
 
-                {/* <li className="duration-100 ">
-                  <Link href="/coupon" className="truncate btn-shine">
-                    Coupon
-                  </Link>
-                </li> */}
-                <li className="duration-100 ">
-                  <Link href="/support" className="truncate  btn-shine">
+                {user && (
+                  <li className="duration-100">
+                    <Link href="/coupon" className="btn-shine truncate">
+                      Vouchers
+                    </Link>
+                  </li>
+                )}
+                <li className="duration-100">
+                  <Link href="/support" className="btn-shine truncate">
                     Support
                   </Link>
                 </li>
               </ul>
             </nav>
           </div>
-          {/* nav icons */}
-          <div className="hidden items-center gap-3 xl:flex">
-            <Link href={"/cart"} className="relative">
-              <PulseShadow
-                color="#e68c50"
-                className="h-0 w-0 absolute right-1 top-0"
-              >
-                <span className=" flex size-5 items-center justify-center rounded-full bg-primary-color p-1 text-white">
-                  {cartData?.data?.result?.length || 0}
-                </span>
-              </PulseShadow>
 
+          {/* nav icons */}
+          <div className="flex shrink-0 items-center gap-4">
+            <Link
+              href={"/cart"}
+              className="relative p-1"
+              aria-label={`Cart, ${cartCount} items`}
+            >
+              {cartCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary-color text-xs text-white">
+                  {cartCount}
+                </span>
+              )}
               <ShoppingCart />
             </Link>
-            <div className="ml-2">
-              {user ? (
-                <Link href={"/user/profile"}>
-                  <User></User>
-                </Link>
-              ) : (
-                <Link href={"/sign-in"}>Login</Link>
-              )}
-            </div>
-          </div>
+            {user ? (
+              <Link href={"/user/profile"} aria-label="My account">
+                <User></User>
+              </Link>
+            ) : (
+              <Link href={"/sign-in"}>Login</Link>
+            )}
 
-          {/* small device view */}
-          <div className="xl:hidden">
-            <Sheet>
-              <SheetTrigger asChild>
-                <TableOfContents size={24} />
-              </SheetTrigger>
-              <SheetContent>
-                <SheetHeader>
-                  <SheetTitle className="mx-auto">
-                    <div>
+            {/* small device menu */}
+            <div className="xl:hidden">
+              <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+                <SheetTrigger asChild>
+                  <button type="button" aria-label="Open menu" className="p-1">
+                    <TableOfContents size={24} />
+                  </button>
+                </SheetTrigger>
+                <SheetContent>
+                  <SheetHeader>
+                    <SheetTitle className="mx-auto">
                       <Link href={"/"}>
                         <Image
                           src={logo}
-                          alt="logo"
+                          alt="Discount Me"
                           width={1200}
                           height={1200}
                           className="h-16 w-auto"
                         />
                       </Link>
-                    </div>
-                  </SheetTitle>
-                </SheetHeader>
-                <div className="mt-5 grid gap-4 py-4">
-                  {/* search bar */}
+                    </SheetTitle>
+                    <SheetDescription className="sr-only">
+                      Site navigation
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="mt-5 grid gap-4 py-4">
+                    <SearchForm onSearch={() => setIsSheetOpen(false)} />
 
-                  <div className="relative items-center lg:hidden">
-                    <Input
-                      type="text"
-                      placeholder="Search..."
-                      className="w-full rounded-full lg:pl-10"
-                    />
-
-                    <Button
-                      type="submit"
-                      className="absolute right-0 top-0 rounded-l-none rounded-r-full bg-primary-green"
-                    >
-                      Search{" "}
-                    </Button>
+                    <nav aria-label="Mobile">
+                      <ul className="mx-auto mt-5 flex flex-col items-center gap-y-4 text-primary-black">
+                        <li>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                className="btn-shine flex cursor-pointer items-center rounded px-2"
+                              >
+                                All Items
+                                <ChevronDown className="ml-2" size={20} />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="mx-auto w-56">
+                              <DropdownMenuGroup>
+                                <Link href={`/menu-items`}>
+                                  <DropdownMenuItem>All Items</DropdownMenuItem>
+                                </Link>
+                                <hr />
+                                {categories?.map((category) => (
+                                  <div key={category._id}>
+                                    <Link
+                                      href={`/menu-items?category=${category._id}`}
+                                    >
+                                      <DropdownMenuItem className="max-w-[180px]">
+                                        {category.name}
+                                      </DropdownMenuItem>
+                                    </Link>
+                                    <hr />
+                                  </div>
+                                ))}
+                              </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </li>
+                        {user && (
+                          <li>
+                            <Link href="/coupon" className="btn-shine">
+                              Vouchers
+                            </Link>
+                          </li>
+                        )}
+                        <li>
+                          <Link href="/support" className="btn-shine">
+                            Support
+                          </Link>
+                        </li>
+                      </ul>
+                    </nav>
                   </div>
-
-                  {/* NavLinks */}
-                  <nav>
-                    <ul className="mx-auto mt-5 flex flex-col items-center gap-y-4 text-light-black">
-                      <li>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            asChild
-                            className="rounded px-2  "
-                          >
-                            <div className="flex cursor-pointer items-center btn-shine">
-                              All Items
-                              <ChevronDown className="ml-2" size={20} />{" "}
-                            </div>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent className="mx-auto w-56">
-                            <DropdownMenuGroup>
-                              <Link href={`/menu-items`}>
-                                <DropdownMenuItem>All Items</DropdownMenuItem>
-                              </Link>
-
-                              <hr />
-                              {categories?.map((category: any, idx: number) => (
-                                <div key={idx}>
-                                  <Link
-                                    href={`/menu-items?category=${category?._id}`}
-                                  >
-                                    <DropdownMenuItem className="max-w-[180px]">
-                                      {category?.name}
-                                    </DropdownMenuItem>
-                                  </Link>
-                                  <hr />
-                                </div>
-                              ))}
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </li>
-                      <li className="duration-100 ">
-                        <Link href="/coupon" className="btn-shine">
-                          {" "}
-                          Coupon
-                        </Link>
-                      </li>
-                      <li className="duration-100">
-                        <Link href="/support" className="btn-shine">
-                          support
-                        </Link>
-                      </li>
-                    </ul>
-                  </nav>
-
-                  {/* nav icons */}
-                  <div className="mt-5 flex items-center justify-center gap-3">
-                    <Link href={"/cart"} className="relative">
-                      <span className="absolute -right-1 -top-2 flex size-5 items-center justify-center rounded-full bg-primary-color p-1 text-white">
-                        5
-                      </span>
-                      <ShoppingCart />
-                    </Link>
-                    <Link href={"/user/profile"}>
-                      <User></User>
-                    </Link>
-                  </div>
-                </div>
-                {/* <SheetFooter>
-          <SheetClose asChild>
-            <Button type="submit">Save changes</Button>
-          </SheetClose>
-        </SheetFooter> */}
-              </SheetContent>
-            </Sheet>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
-        </nav>
+        </div>
       </Container>
       <hr />
     </>

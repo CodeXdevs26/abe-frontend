@@ -13,8 +13,8 @@ const CustomerExperience = () => {
         Customer experience is <br /> important to us
       </h1>
       <p className="max-w-lg text-primary-color">
-        Sed dictum ipsum elementum diam dapibus, ut sodales orci monte
-        consectetur. Fusce a mollis lorem. Orci varius natoque penatibus.
+        We work with local restaurants to bring you quality food, fair prices
+        and reliable service, from the first click to the last bite.
       </p>
       <div className="flex flex-grow flex-wrap items-center justify-between gap-5">
         <div className="space-y-3 ">
